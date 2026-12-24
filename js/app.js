@@ -1,5 +1,5 @@
-const KEY = 'oya-demo-2', $ = q => document.querySelector(q), DAY = 864e5;
-const fresh = () => ({ lang: 'ar', at: 'home', id: null, trail: [], filter: 'active', step: 0, seen: false, balance: WALLET.reduce((t, x) => t + x.a, 0), list: structuredClone(SHIPMENTS), log: structuredClone(WALLET), born: Date.now(), q: '', err: '', d: draft() });
+const KEY = 'oya-demo-3', $ = q => document.querySelector(q), DAY = 864e5;
+const fresh = () => ({ lang: 'ar', at: 'home', id: null, trail: [], filter: 'active', step: 0, seen: false, balance: WALLET.reduce((t, x) => t + x.a, 0), role: 'customer', where: '', branch: 'tripoli', queue: 'receive', all: 'active', did: [], cash: [], earned: 0, booked: 0, rate: { ...RATE }, weigh: '', failing: false, list: structuredClone(SHIPMENTS).map(s => ({ ...s, price: s.price ?? cost(s, RATE).total })), log: structuredClone(WALLET), born: Date.now(), q: '', err: '', d: draft() });
 const draft = () => ({ from: 'tripoli', to: 'benghazi', mode: 'standard', cargo: 'parcel', pcs: 1, kg: 5, l: 40, w: 30, h: 20, name: '', phone: '', pickup: false, paddr: '', door: false, addr: '' });
 let S = fresh();
 try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && Date.now() - o.born < 7 * DAY) S = { ...S, ...o }; } catch {}
@@ -12,6 +12,7 @@ const n = v => `<span class="num">${esc(v)}</span>`;
 const fmt = v => (+v).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const lyd = (v, sign = '') => L(`${n(sign + fmt(v))} د.ل`, n(`${sign}${fmt(v)} LYD`));
 const date = off => new Date(S.born + off * DAY).toLocaleDateString(L('ar-LY-u-nu-latn', 'en-GB'), { day: 'numeric', month: 'long' });
+const mine = () => S.list.filter(s => s.me);
 const byId = id => S.list.find(s => s.id === id);
 const title = s => esc(T(s.title));
 const city = k => T(CITIES[k].n);
@@ -19,7 +20,7 @@ const route = s => s.from === s.to ? L(`داخل ${city(s.from)}`, `Within ${cit
 const status = s => `<span class="st ${s.stage === LAST ? 'done' : ''}">${T(STAGES[s.stage])}</span>`;
 
 // Shortest way along ROADS between two cities, as the place names passed on the way.
-const place = k => CITIES[k]?.at || JUNCTIONS[k];
+function place(k) { return CITIES[k]?.at || JUNCTIONS[k]; }
 function km(a, b) {
   const [x, y] = [place(a), place(b)], c = Math.cos((x[1] + y[1]) / 2 * Math.PI / 180);
   return Math.hypot((x[0] - y[0]) * c, x[1] - y[1]) * 111 * 1.1;
@@ -35,20 +36,24 @@ function road(from, to) {
   }
   return best[to];
 }
+// Price and days for a shipment with a known weight and volume, at rates r.
+function cost(x, r = S.rate) {
+  const dist = road(x.from, x.to).km, fast = x.mode === 'express', billed = Math.max(+x.kg, x.cbm * 1e6 / VOLUMETRIC);
+  const base = r.base + dist * r.perKm + Math.max(0, billed - BASE_KG) * (r.kg + dist * r.kgPerKm);
+  const lo = fast ? 1 + Math.floor(dist / 900) : 2 + Math.floor(dist / 500);
+  return { billed, lo, hi: fast ? lo : lo + 1, total: Math.round(base * (fast ? r.express : 1)) + (x.door ? r.door : 0) + (x.pickup ? r.pickup : 0) };
+}
 function quote(d) {
   const v = [d.pcs, d.kg, d.l, d.w, d.h].map(Number);
   if (v.some(x => !(x > 0))) return null;
-  const [pcs, kg, l, w, h] = v, cbm = pcs * l * w * h / 1e6, dist = road(d.from, d.to).km, fast = d.mode === 'express';
-  const billed = Math.max(kg, cbm * 1e6 / VOLUMETRIC);
-  const base = RATE.base + dist * RATE.perKm + Math.max(0, billed - BASE_KG) * (RATE.kg + dist * RATE.kgPerKm);
-  const lo = fast ? 1 + Math.floor(dist / 900) : 2 + Math.floor(dist / 500);
-  return { cbm, billed, lo, hi: fast ? lo : lo + 1, total: Math.round(base * (fast ? RATE.express : 1)) + (d.door ? DOOR_FEE : 0) + (d.pickup ? PICKUP_FEE : 0) };
+  const cbm = v[0] * v[2] * v[3] * v[4] / 1e6;
+  return { cbm, ...cost({ ...d, cbm }) };
 }
 const span = q => q.lo < q.hi ? L(`${n(q.lo + '-' + q.hi)} أيام`, `${n(q.lo + '-' + q.hi)} days`) : q.lo === 1 ? L('يوم واحد', '1 day') : q.lo === 2 ? L('يومان', '2 days') : L(`${n(q.lo)} أيام`, `${n(q.lo)} days`);
 function priceBox() {
   const q = quote(S.d), d = S.d;
   if (!q) return `<p>${L('أدخل الوزن والأبعاد لعرض السعر.', 'Enter the weight and dimensions to see the price.')}</p>`;
-  const extra = [d.pickup && L(`الاستلام منك ${lyd(PICKUP_FEE)}`, `${lyd(PICKUP_FEE)} pickup`), d.door && L(`التوصيل ${lyd(DOOR_FEE)}`, `${lyd(DOOR_FEE)} delivery`)].filter(Boolean).join(L(' و', ' and '));
+  const extra = [d.pickup && L(`الاستلام منك ${lyd(S.rate.pickup)}`, `${lyd(S.rate.pickup)} pickup`), d.door && L(`التوصيل ${lyd(S.rate.door)}`, `${lyd(S.rate.door)} delivery`)].filter(Boolean).join(L(' و', ' and '));
   return `<div><span class="dim">${L('السعر التقديري', 'Estimated price')}</span><br><strong>${lyd(q.total)}</strong></div><div class="end">${span(q)}</div><p class="dim">${L(`الوزن المحتسب: ${n(q.billed.toFixed(1))} كجم`, `Chargeable weight: ${n(q.billed.toFixed(1) + ' kg')}`)}${extra ? L(`، ويشمل ${extra}`, `, includes ${extra}`) : ''}</p>`;
 }
 
@@ -57,36 +62,38 @@ const shipRow = s => `<li><button class="row" data-open="${esc(s.id)}">${icon(MO
 const field = (k, t, a = '') => `<label class="f">${t}<input id="d-${k}" data-d="${k}" value="${esc(S.d[k])}" ${a}></label>`;
 const numField = (k, t) => field(k, t, 'type="number" inputmode="decimal" min="0" dir="ltr"');
 
+const progress = s => `<h2 class="t">${L('مراحل الشحنة', 'Progress')}</h2><ol class="tl">${STAGES.map((g, i) => `<li class="${i <= s.stage ? 'ok' : ''} ${i === s.stage && i < LAST ? 'now' : ''}"><b>${T(g)}</b>${s.days[i] == null ? '' : `<span>${date(-s.days[i])}</span>`}</li>`).join('')}</ol>`;
+
 const V = {
   home() {
-    const live = S.list.find(s => s.stage > 1 && s.stage < LAST) || S.list[0];
+    const live = mine().find(s => s.stage > 1 && s.stage < LAST) || mine()[0];
     return `<section class="hero">${roadScene()}<div class="top"><img src="assets/logo-white.svg" alt="${L('أويا السبق', 'Oya Al Sabaq')}"><button data-act="lang">${L('EN', 'AR')}</button><button class="${S.seen ? '' : 'dot'}" data-go="alerts" aria-label="${L('الإشعارات', 'Notifications')}">${icon('bell')}</button></div>
 <h1>${L('أهلًا محمد، أين شحنتك؟', 'Hi Mohamed, where is your shipment?')}</h1><form class="track" data-form="track"><input id="track-code" aria-label="${L('رقم الشحنة', 'Shipment number')}" placeholder="${L('أدخل رقم الشحنة', 'Enter a shipment number')}" value="${esc(S.q)}" autocomplete="off"><button aria-label="${L('تتبع', 'Track')}">${icon('search')}</button></form></section>
 <div class="quick">${[['calc', 'data-go="quote"', L('احسب السعر', 'Get a price')], ['truck', 'data-act="pickup"', L('اطلب مندوبًا', 'Book a pickup')], ['store', 'data-go="branches"', L('الفروع', 'Branches')]].map(([i, g, t]) => `<button ${g}>${icon(i)}${t}</button>`).join('')}</div>
 <div class="sheet"><div class="hd"><h2>${L('في الطريق إليك', 'On its way to you')}</h2></div><button class="live" data-open="${esc(live.id)}">${routeMap(live)}<span class="b"><b>${title(live)}</b><span class="end">${status(live)}</span><span class="dim">${route(live)}</span><span class="dim end">${L('الوصول', 'Arrives')} ${date(live.eta)}</span></span></button>
-<div class="hd"><h2>${L('شحنات أخرى', 'Other shipments')}</h2><button class="link" data-go="shipments">${L('عرض الكل', 'See all')}</button></div><ul class="rows">${S.list.filter(s => s !== live).slice(0, 3).map(shipRow).join('')}</ul></div>`;
+<div class="hd"><h2>${L('شحنات أخرى', 'Other shipments')}</h2><button class="link" data-go="shipments">${L('عرض الكل', 'See all')}</button></div><ul class="rows">${mine().filter(s => s !== live).slice(0, 3).map(shipRow).join('')}</ul></div>`;
   },
   shipments() {
-    const f = { active: s => s.stage < LAST, unpaid: s => !s.paid, done: s => s.stage === LAST }, list = S.list.filter(f[S.filter]);
-    return `<div class="page"><h1>${L('شحناتي', 'My shipments')}</h1><div class="sheet"><div class="chips">${[['active', L('الحالية', 'Active')], ['unpaid', L('غير مدفوعة', 'Unpaid')], ['done', L('تم تسليمها', 'Delivered')]].map(([k, t]) => `<button class="${S.filter === k ? 'on' : ''}" aria-pressed="${S.filter === k}" data-set="filter:${k}">${t} ${n(S.list.filter(f[k]).length)}</button>`).join('')}</div>
+    const f = { active: s => s.stage < LAST, unpaid: s => !s.paid, done: s => s.stage === LAST }, list = mine().filter(f[S.filter]);
+    return `<div class="page"><h1>${L('شحناتي', 'My shipments')}</h1><div class="sheet"><div class="chips">${[['active', L('الحالية', 'Active')], ['unpaid', L('غير مدفوعة', 'Unpaid')], ['done', L('تم تسليمها', 'Delivered')]].map(([k, t]) => `<button class="${S.filter === k ? 'on' : ''}" aria-pressed="${S.filter === k}" data-set="filter:${k}">${t} ${n(mine().filter(f[k]).length)}</button>`).join('')}</div>
 <ul class="rows">${list.map(shipRow).join('') || `<li class="row dim">${L('لا توجد شحنات هنا.', 'No shipments here.')}</li>`}</ul></div></div>`;
   },
   detail() {
-    const s = byId(S.id) || S.list[0];
+    const s = byId(S.id) || mine()[0];
     return `${bar(title(s))}${routeMap(s)}<div class="sheet"><div class="hd"><div>${status(s)}<h2 class="num">${esc(s.id)}</h2></div><div class="end"><span class="dim">${s.stage === LAST ? L('سُلّمت في', 'Delivered') : L('الوصول المتوقع', 'Expected')}</span><h2>${date(s.eta)}</h2></div></div>
 ${s.paid ? '' : `<button class="btn" data-pay="${esc(s.id)}">${icon('wallet')}${L('ادفع', 'Pay')} ${lyd(s.price)} ${L('من المحفظة', 'from wallet')}</button>`}<button class="btn alt" data-act="share">${icon('share')}${L('انسخ رقم التتبع', 'Copy tracking number')}</button>
-<h2 class="t">${L('مراحل الشحنة', 'Progress')}</h2><ol class="tl">${STAGES.map((g, i) => `<li class="${i <= s.stage ? 'ok' : ''} ${i === s.stage && i < LAST ? 'now' : ''}"><b>${T(g)}</b>${s.days[i] == null ? '' : `<span>${date(-s.days[i])}</span>`}</li>`).join('')}</ol>
+${s.issue ? `<p class="warn">${icon('bell')}<span>${L('حاول المندوب التسليم ولم ينجح: ', 'The courier tried to deliver: ')}${T(ISSUES[s.issue])}. ${L('سيعيد المحاولة.', 'They will try again.')}</span></p>` : ''}${progress(s)}
 <h2 class="t">${L('تفاصيل الشحنة', 'Details')}</h2><dl class="facts">${[[L('المسار', 'Route'), route(s)], [L('الخدمة', 'Service'), T(MODES[s.mode].n)], [L('عدد القطع', 'Pieces'), n(s.pcs)], [L('الوزن', 'Weight'), L(`${n(s.kg)} كجم`, `${n(s.kg)} kg`)], [L('الحجم', 'Volume'), L(`${n(s.cbm)} م³`, `${n(s.cbm)} m³`)], [L('المستلم', 'Recipient'), esc(T(s.to_name))], [L('الاستلام من المرسل', 'Collection'), s.pickup ? L('مندوب من الباب', 'Courier pickup') : L('تسليم في الفرع', 'Branch drop-off')], [L('التسليم', 'Delivery'), s.door ? L('إلى الباب', 'To the door') : L('استلام من الفرع', 'Branch pick-up')], [L('التكلفة', 'Cost'), `${lyd(s.price)} ${s.paid ? L('مدفوعة', 'paid') : L('غير مدفوعة', 'unpaid')}`]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div>`;
   },
   // The first wizard step doubles as the price calculator.
   quote: () => wizard(0, true),
   ship: () => wizard(S.step),
   booked() {
-    const s = byId(S.id) || S.list[0];
+    const s = byId(S.id) || mine()[0];
     return `<div class="done">${icon('check')}<h1>${L('تم إنشاء شحنتك', 'Your shipment is booked')}</h1><p class="code num">${esc(s.id)}</p><p class="dim">${L('اكتب هذا الرقم على كل قطعة.', 'Write this number on every piece.')}</p></div><div class="sheet"><article class="next">${icon(s.pickup ? 'truck' : 'store')}<span><b>${s.pickup ? L('سيتصل بك المندوب', 'Our courier will call you') : L(`سلّم شحنتك في فرع ${city(s.from)}`, `Drop it off at our ${city(s.from)} branch`)}</b><span class="dim">${s.pickup ? L('لتحديد موعد الاستلام من عنوانك.', 'To agree a time to collect from your address.') : T(HOURS)}</span></span></article><button class="btn" data-open="${esc(s.id)}">${L('تتبع الشحنة', 'Track shipment')}</button><button class="btn alt" data-go="home">${L('العودة للرئيسية', 'Back to home')}</button></div>`;
   },
   wallet() {
-    const due = S.list.filter(s => !s.paid);
+    const due = mine().filter(s => !s.paid);
     return `<div class="page"><h1>${L('المحفظة', 'Wallet')}</h1></div><section class="bal"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M20 54c17-8 26-24 24-42" fill="none" stroke="#ee7f37" stroke-width="7"/><path d="M34 16L44 1l11 14z" fill="#ee7f37"/></svg><span class="dim">${L('رصيدك المتاح', 'Available balance')}</span><strong>${lyd(S.balance)}</strong></section>
 <div class="sheet"><button class="btn alt" data-act="topup">${icon('plus')}${L('جرّب شحن', 'Try a')} ${lyd(200)} ${L('', 'top-up')}</button>
 <h2 class="t">${L('مستحقات الدفع', 'To pay')}</h2><ul class="rows">${due.map(s => `<li><button class="row" data-pay="${esc(s.id)}">${icon(MODES[s.mode].i)}<span><b>${title(s)}</b><span class="dim num">${esc(s.id)}</span></span><span class="end"><b>${lyd(s.price)}</b><span class="link">${L('ادفع', 'Pay')}</span></span></button></li>`).join('') || `<li class="row dim">${L('لا توجد مبالغ مستحقة.', 'Nothing to pay.')}</li>`}</ul>
@@ -97,7 +104,7 @@ ${s.paid ? '' : `<button class="btn" data-pay="${esc(s.id)}">${icon('wallet')}${
 <button class="btn alt" data-act="reset">${L('إعادة ضبط النموذج', 'Reset the demo')}</button><p class="note">${L('هذا نموذج تجريبي. الأسعار والفروع والشحنات أمثلة فقط، ولا يُرسل أي شيء.', 'This is a demo. Prices, branches and shipments are samples, and nothing is sent.')}</p></div></div>`;
   },
   branches: () => `${bar(L('الفروع', 'Branches'))}<div class="sheet"><ul class="rows">${Object.keys(CITIES).map(k => `<li class="row">${icon('store')}<span><b>${city(k)}</b><span class="dim">${T(HOURS)}</span></span></li>`).join('')}</ul><p class="note">${L('فروع ومواعيد تجريبية.', 'Sample branches and hours.')}</p></div>`,
-  alerts: () => `${bar(L('الإشعارات', 'Notifications'))}<div class="sheet"><ul class="rows">${S.list.filter(s => s.stage < LAST).map(s => `<li><button class="row" data-open="${esc(s.id)}">${icon(MODES[s.mode].i)}<span><b>${title(s)}: ${T(STAGES[s.stage])}</b><span class="dim">${date(-(s.days[s.stage] || 0))}</span></span></button></li>`).join('')}</ul></div>`,
+  alerts: () => `${bar(L('الإشعارات', 'Notifications'))}<div class="sheet"><ul class="rows">${mine().filter(s => s.stage < LAST).map(s => `<li><button class="row" data-open="${esc(s.id)}">${icon(MODES[s.mode].i)}<span><b>${title(s)}: ${s.issue ? L('لم نتمكن من التسليم', 'Delivery attempt failed') : T(STAGES[s.stage])}</b><span class="dim">${date(-(s.days[s.stage] || 0))}</span></span></button></li>`).join('')}</ul></div>`,
 };
 const toggle = (k, t, sub) => `<button type="button" class="tog" role="switch" aria-checked="${S.d[k]}" data-act="${k}"><span><b>${t}</b><br><span class="dim">${sub}</span></span></button>`;
 
@@ -116,20 +123,23 @@ function wizard(step, calc) {
 function render(top) {
   const el = $('#screen'), y = el.scrollTop, r = document.documentElement;
   r.lang = S.lang; r.dir = L('rtl', 'ltr');
-  if (!V[S.at]) S.at = 'home';
+  if (!V[S.at]) S.at = TABS[S.role][0][1];
   el.innerHTML = V[S.at]();
   placeMarkers(el);
   el.scrollTop = top ? 0 : y;
-  const tab = { detail: 'shipments', booked: 'ship', quote: 'home', alerts: 'home' }[S.at] || S.at;
-  $('#tabs').innerHTML = [['home', 'home', L('الرئيسية', 'Home')], ['box', 'shipments', L('شحناتي', 'Shipments')], ['plus', 'ship', L('شحنة جديدة', 'New shipment')], ['wallet', 'wallet', L('المحفظة', 'Wallet')], ['user', 'account', L('حسابي', 'Account')]].map(([i, g, t]) => `<button data-go="${g}" class="${tab === g ? 'on' : ''} ${g === 'ship' ? 'add' : ''}" ${tab === g ? 'aria-current="page"' : ''} ${g === 'ship' ? `aria-label="${t}"` : ''}>${icon(i)}${g === 'ship' ? '' : t}</button>`).join('');
-  $('#tour').innerHTML = `<img src="assets/logo-white.svg" alt=""><h1>${L('كل شحناتك داخل ليبيا في تطبيق واحد', 'Every shipment across Libya in one app')}</h1><p>${L('نموذج تفاعلي لتطبيق أويا السبق. اضغط على الهاتف، أو ابدأ من هنا.', 'An interactive demo of the Oya Al Sabaq app. Tap the phone, or start here.')}</p><ul>${[['truck', 'detail', L('تتبع شحنة على الخريطة', 'Track a shipment on the map'), L('كل مرحلة من الاستلام إلى التسليم', 'Every stage from collection to delivery')], ['calc', 'quote', L('احسب سعر الشحن', 'Price a shipment'), L('بين المدن الليبية، عادي أو سريع', 'Between Libyan cities, standard or express')], ['plus', 'ship', L('أنشئ شحنة جديدة', 'Book a new shipment'), L('ثلاث خطوات ورقم تتبع فوري', 'Three steps and an instant tracking number')], ['wallet', 'wallet', L('ادفع من المحفظة', 'Pay from the wallet'), L('الرصيد والمستحقات والحركات', 'Balance, amounts due and activity')]].map(([i, g, t, s]) => `<li><button data-go="${g}">${icon(i)}<span><b>${t}</b><small>${s}</small></span></button></li>`).join('')}</ul><p class="note">${L('الأسعار والفروع والشحنات أمثلة فقط.', 'Prices, branches and shipments are samples.')}</p>`;
+  const tab = S.role === 'customer' ? { detail: 'shipments', booked: 'ship', quote: 'home', alerts: 'home', branches: 'home' }[S.at] || S.at : S.at === 'stop' ? 'stops' : S.at === 'parcel' ? { branch: 'desk', manager: 'all' }[S.role] : S.at;
+  $('#tabs').innerHTML = TABS[S.role].map(([i, g, t]) => `<button data-go="${g}" class="${tab === g ? 'on' : ''} ${g === 'ship' ? 'add' : ''}" ${tab === g ? 'aria-current="page"' : ''} ${g === 'ship' ? `aria-label="${T(t)}"` : ''}>${icon(i)}${g === 'ship' ? '' : T(t)}</button>`).join('');
+  const roles = `<div class="roles" role="group" aria-label="${L('اعرض التطبيق بصفة', 'View the app as')}">${Object.entries(ROLES).map(([k, x]) => `<button data-role="${k}" class="${S.role === k ? 'on' : ''}" aria-pressed="${S.role === k}">${T(x.n)}</button>`).join('')}</div>`;
+  const tour = ROLES[S.role];
+  $('#roles').innerHTML = roles;
+  $('#tour').innerHTML = `<img src="assets/logo-white.svg" alt=""><h1>${T(tour.head)}</h1><p>${L('نموذج تفاعلي لتطبيق أويا السبق. اختر المستخدم، ثم اضغط على الهاتف.', 'An interactive demo of the Oya Al Sabaq app. Choose a user, then tap the phone.')}</p>${roles}<ul>${tour.tour.map(([i, g, t, x]) => `<li><button data-go="${g}">${icon(i)}<span><b>${T(t)}</b><small>${T(x)}</small></span></button></li>`).join('')}</ul><p class="note">${L('الأسماء والأسعار والفروع والشحنات أمثلة فقط.', 'Names, prices, branches and shipments are samples.')}</p>`;
   save();
 }
 function go(to, id) {
   if (to !== S.at) S.trail = [...S.trail, [S.at, S.id]].slice(-12);
   S.at = to; S.err = '';
-  if (['home', 'shipments', 'wallet', 'account'].includes(to)) S.trail = [];
-  if (to === 'detail') S.id = id || S.list[0].id;
+  if (to !== 'ship' && TABS[S.role].some(t => t[1] === to)) S.trail = [];
+  if (to === 'detail') S.id = id || mine()[0].id;
   if (to === 'booked') S.id = id;
   if (to === 'ship') S.step = 0;
   if (to === 'alerts') S.seen = true;
@@ -143,7 +153,7 @@ const ACT = {
   back() {
     S.err = '';
     if (S.at === 'ship' && S.step) { S.step--; return render(true); }
-    [S.at, S.id] = S.trail.pop() || ['home', null]; render(true);
+    [S.at, S.id] = S.trail.pop() || [TABS[S.role][0][1], null]; render(true);
   },
   lang() { S.lang = L('en', 'ar'); S.err = ''; render(); },
   door() { S.d.door = !S.d.door; render(); },
@@ -151,19 +161,20 @@ const ACT = {
   pickup() { if (S.at === 'home') { S.d.pickup = true; return go('ship'); } S.d.pickup = !S.d.pickup; render(); },
   share() { copy(S.id); },
   topup() { S.balance += 200; S.log.unshift({ t: ['شحن رصيد تجريبي', 'Demo top-up'], d: 0, a: 200 }); render(); toast(L('أضيف الرصيد', 'Balance added')); },
-  reset() { const lang = S.lang; S = { ...fresh(), lang }; render(true); },
+  reset() { const lang = S.lang; S = { ...fresh(), lang, role: S.role }; render(true); },
 };
 function pay(id) {
   const s = byId(id);
   if (s.paid) return;
   if (S.balance < s.price) { if (S.at !== 'wallet') go('wallet'); return toast(L('الرصيد لا يكفي. اشحن المحفظة أولًا.', 'Not enough balance. Top up first.')); }
   S.balance = Math.round((S.balance - s.price) * 100) / 100; s.paid = true;
+  S.earned += s.price;
   S.log.unshift({ t: [`دفع الشحنة ${id}`, `Payment for ${id}`], d: 0, a: -s.price });
   render(); toast(L('تم الدفع', 'Paid'));
 }
 const FORM = {
   track() {
-    const c = S.q.trim().toUpperCase(), s = S.list.find(x => x.id === c || x.id === 'OYA-' + c);
+    const c = S.q.trim().toUpperCase(), s = mine().find(x => x.id === c || x.id === 'OYA-' + c);
     if (!s) return toast(c ? L('لم نجد هذا الرقم. جرّب OYA-48213.', 'Number not found. Try OYA-48213.') : L('أدخل رقم الشحنة، مثل OYA-48213.', 'Enter a number, such as OYA-48213.'));
     S.q = ''; go('detail', s.id);
   },
@@ -174,7 +185,8 @@ const FORM = {
     if (S.at === 'quote') { go('ship'); S.step = 1; return render(true); }
     if (step < 2) { S.step++; return render(true); }
     const id = 'OYA-' + (Math.max(...S.list.map(s => +s.id.slice(4))) + 7);
-    S.list.unshift({ id, from: d.from, to: d.to, mode: d.mode, cargo: d.cargo, title: CARGO[d.cargo], pcs: +d.pcs, kg: +d.kg, cbm: +q.cbm.toFixed(2), stage: 0, p: 0, days: [0], eta: q.hi, price: q.total, paid: false, door: d.door, pickup: d.pickup, to_name: [d.name, d.name] });
+    S.booked++;
+    S.list.unshift({ id, me: true, by: ['محمد سالم', 'Mohamed Salem'], tel: d.phone, paddr: [d.paddr, d.paddr], addr: [d.addr, d.addr], from: d.from, to: d.to, mode: d.mode, cargo: d.cargo, title: CARGO[d.cargo], pcs: +d.pcs, kg: +d.kg, cbm: +q.cbm.toFixed(2), stage: 0, p: 0, days: [0], eta: q.hi, price: q.total, paid: false, door: d.door, pickup: d.pickup, to_name: [d.name, d.name] });
     S.d = draft(); S.step = 0; S.filter = 'active'; S.trail = [];
     go('booked', id); S.trail = [];
   },
@@ -182,20 +194,26 @@ const FORM = {
 
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  const { go: g, open, act, set, pay: p } = b.dataset;
-  if (g) go(g); else if (open) go('detail', open); else if (act) ACT[act](); else if (p) pay(p);
-  else if (set) { const [k, v] = set.split(':'); k.startsWith('d.') ? S.d[k.slice(2)] = v : S[k] = v; render(); }
+  const { go: g, open, act, set, pay: p, role, stop, parcel } = b.dataset;
+  if (role) setRole(role); else if (stop) openStaff('stop', stop); else if (parcel) openStaff('parcel', parcel);
+  else if (g) go(g); else if (open) go('detail', open); else if (act) ACT[act](); else if (p) pay(p);
+  else if (set) { const [k, v] = set.split(':'); k.startsWith('d.') ? S.d[k.slice(2)] = v : S[k] = v;
+    if (k === 'issue') { byId(S.id).issue = v; S.at = 'stops'; S.trail = []; toast(L('سُجّلت المحاولة', 'Attempt recorded')); }
+    if (k === 'where') { S.all = 'active'; return go('all'); }
+    render(); }
 });
 document.addEventListener('submit', e => { e.preventDefault(); FORM[e.target.dataset.form](); });
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.d) { S.d[t.dataset.d] = t.value; if ($('#price')) $('#price').innerHTML = priceBox(); }
   if (t.id === 'track-code') S.q = t.value;
+  if (t.id === 'weigh') { S.weigh = t.value; $('#weighed').innerHTML = weighed(byId(S.id)); }
+  if (t.dataset.rate && t.value !== '' && +t.value >= 0) { S.rate[t.dataset.rate] = +t.value; $('#sample').innerHTML = samplePrice(); }
   save();
 });
 document.addEventListener('change', e => {
+  if (e.target.dataset.state) { S[e.target.dataset.state] = e.target.value; return render(); }
   const k = e.target.dataset.pick; if (!k) return;
   S.d[k] = e.target.value;
   render(); $('#d-' + k)?.focus();
 });
-render(true);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Oya Al Sabaq app demo</title>
-<meta name="claude:search" content="Clickable demo of a parcel delivery app for Oya Al Sabaq, for shipping between cities inside Libya, in Arabic and English. A person tracks shipments on a road map, prices and books standard or express delivery in Libyan dinars, asks for a courier pickup and pays from a wallet. Navy, blue and orange phone app prototype with sample data.">
+<meta name="claude:search" content="Clickable demo of a parcel delivery app for Oya Al Sabaq, for shipping between cities inside Libya, in Arabic and English. A switch shows four users: the customer books, tracks and pays; the courier works through stops; branch staff receive and send parcels; the manager sees the whole network and sets prices. A step taken by one shows for the others. Navy, blue and orange phone app prototype with sample data.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#14305f">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -13,11 +13,12 @@
 <body>
 <div id="stage">
   <aside id="tour"></aside>
-  <div id="phone"><main id="screen" tabindex="-1"></main><nav id="tabs"></nav><div id="toast" role="status"></div></div>
+  <div id="phone"><div id="roles"></div><main id="screen" tabindex="-1"></main><nav id="tabs"></nav><div id="toast" role="status"></div></div>
 </div>
 <script src="js/land.js"></script>
 <script src="js/data.js"></script>
 <script src="js/art.js"></script>
 <script src="js/app.js"></script>
+<script src="js/staff.js"></script>
 </body>
 </html>
