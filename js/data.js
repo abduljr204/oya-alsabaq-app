@@ -1,38 +1,42 @@
-// Sample data for the demo. Every rate, address, branch and shipment here is made up
+// Sample data for the demo. Every rate, branch and shipment here is made up
 // and must be replaced with Oya Al Sabaq's real figures before launch.
-// Text pairs are [Arabic, English].
+// Text pairs are [Arabic, English]. All shipping is inside Libya.
 
-const ORIGINS = {
-  guangzhou: { n: ['غوانزو، الصين', 'Guangzhou, China'], at: [113.6, 22.6], modes: ['sea', 'air'] },
-  istanbul:  { n: ['إسطنبول، تركيا', 'Istanbul, Türkiye'], at: [28.9, 41], modes: ['sea', 'air'] },
-  dubai:     { n: ['دبي، الإمارات', 'Dubai, UAE'], at: [55.1, 25.1], modes: ['sea', 'air'] },
-  cairo:     { n: ['القاهرة، مصر', 'Cairo, Egypt'], at: [31.2, 30], modes: ['land'] },
-  tunis:     { n: ['تونس العاصمة', 'Tunis, Tunisia'], at: [10.2, 36.8], modes: ['land'] },
+// at is [longitude, latitude].
+const CITIES = {
+  tripoli:  { n: ['طرابلس', 'Tripoli'], at: [13.19, 32.86] },
+  zawiya:   { n: ['الزاوية', 'Zawiya'], at: [12.73, 32.74] },
+  misrata:  { n: ['مصراتة', 'Misrata'], at: [15.09, 32.36] },
+  sirte:    { n: ['سرت', 'Sirte'], at: [16.59, 31.18] },
+  benghazi: { n: ['بنغازي', 'Benghazi'], at: [20.1, 32.1] },
+  bayda:    { n: ['البيضاء', 'Al Bayda'], at: [21.74, 32.76] },
+  tobruk:   { n: ['طبرق', 'Tobruk'], at: [23.94, 32.05] },
+  sabha:    { n: ['سبها', 'Sabha'], at: [14.43, 27.04] },
 };
-const DESTS = {
-  tripoli:  { n: ['طرابلس', 'Tripoli'], at: [13.2, 32.9] },
-  misrata:  { n: ['مصراتة', 'Misrata'], at: [15.1, 32.4] },
-  benghazi: { n: ['بنغازي', 'Benghazi'], at: [20.05, 32.1] },
+// Points where the main roads bend or meet.
+const JUNCTIONS = {
+  khoms: [14.26, 32.6], grein: [15.24, 31.45], lanuf: [18.5, 30.42], brega: [19.6, 30.33], ajdabiya: [20.22, 30.76],
+  marj: [20.83, 32.49], derna: [22.6, 32.7], gharyan: [13.02, 32.17], mizda: [12.98, 31.44], shwayrif: [14.26, 29.99], brak: [14.27, 27.55], waddan: [16.14, 29.16],
 };
+const ROADS = [
+  ['zawiya', 'tripoli'], ['tripoli', 'khoms'], ['khoms', 'misrata'], ['misrata', 'grein'], ['grein', 'sirte'], ['sirte', 'lanuf'], ['lanuf', 'brega'], ['brega', 'ajdabiya'], ['ajdabiya', 'benghazi'],
+  ['benghazi', 'marj'], ['marj', 'bayda'], ['bayda', 'derna'], ['derna', 'tobruk'], ['ajdabiya', 'tobruk'],
+  ['tripoli', 'gharyan'], ['gharyan', 'mizda'], ['mizda', 'shwayrif'], ['shwayrif', 'brak'], ['brak', 'sabha'], ['grein', 'waddan'], ['waddan', 'sabha'],
+];
+
 const MODES = {
-  sea:  { n: ['بحري', 'Sea'], hint: ['الأوفر للكميات الكبيرة', 'Lowest cost for large loads'] },
-  air:  { n: ['جوي', 'Air'], hint: ['الأسرع للطرود', 'Fastest for parcels'] },
-  land: { n: ['بري', 'Land'], hint: ['من الدول المجاورة', 'From neighbouring countries'] },
+  standard: { i: 'truck', n: ['عادي', 'Standard'], hint: ['السعر الأوفر', 'Lowest price'] },
+  express:  { i: 'bolt', n: ['سريع', 'Express'], hint: ['الأسرع وصولًا', 'Fastest arrival'] },
 };
-// USD. Sea is priced per cubic metre, air and land per chargeable kilogram.
-const RATES = {
-  guangzhou: { sea: [195, 38, 45], air: [9.5, 7, 12] },
-  istanbul:  { sea: [120, 10, 14], air: [4.8, 3, 6] },
-  dubai:     { sea: [150, 22, 28], air: [5.5, 3, 6] },
-  cairo:     { land: [1.4, 4, 7] },
-  tunis:     { land: [1.2, 2, 4] },
-};
-const MINIMUM = { sea: 40, air: 15, land: 15 };
-const VOLUMETRIC = { air: 6000, land: 4000 };
-const DOOR_FEE = 8;
+// Libyan dinars. The base covers the first BASE_KG; more distance costs more.
+const BASE_KG = 5;
+const RATE = { base: 10, perKm: .02, kg: .5, kgPerKm: .001, express: 1.6 };
+const VOLUMETRIC = 5000;
+const DOOR_FEE = 10, PICKUP_FEE = 5;
 
 const CARGO = {
-  general:     ['بضائع عامة', 'General goods'],
+  parcel:      ['طرد', 'Parcel'],
+  documents:   ['مستندات', 'Documents'],
   electronics: ['إلكترونيات', 'Electronics'],
   clothes:     ['ملابس', 'Clothing'],
   furniture:   ['أثاث', 'Furniture'],
@@ -41,46 +45,26 @@ const CARGO = {
 
 const STAGES = [
   ['تم إنشاء الحجز', 'Booking created'],
-  ['وصلت إلى المخزن', 'Received at warehouse'],
-  ['غادرت بلد الشحن', 'Departed origin'],
-  ['في الطريق', 'In transit'],
-  ['وصلت إلى ليبيا', 'Arrived in Libya'],
-  ['التخليص الجمركي', 'Customs clearance'],
+  ['استلمناها من المرسل', 'Received from sender'],
+  ['في الطريق', 'On the road'],
+  ['وصلت إلى مدينة المستلم', 'Arrived in destination city'],
   ['جاهزة للتسليم', 'Ready for delivery'],
   ['تم التسليم', 'Delivered'],
 ];
+const LAST = STAGES.length - 1;
 
 // days[i] is how many days ago stage i happened. eta is days from today.
 const SHIPMENTS = [
-  { id: 'OYA-48213', from: 'guangzhou', to: 'misrata', mode: 'sea', cargo: 'electronics', title: ['شاشات ومكبرات صوت', 'Screens and speakers'], pcs: 14, kg: 386, cbm: 2.4, stage: 3, p: .67, days: [38, 33, 27, 25], eta: 13, price: 468, paid: false, door: false, to_name: ['محمد سالم', 'Mohamed Salem'] },
-  { id: 'OYA-48377', from: 'istanbul', to: 'tripoli', mode: 'sea', cargo: 'furniture', title: ['طقم جلوس', 'Living room set'], pcs: 6, kg: 240, cbm: 3.1, stage: 5, p: 1, days: [19, 16, 14, 13, 2, 1], eta: 2, price: 380, paid: true, door: true, to_name: ['محمد سالم', 'Mohamed Salem'] },
-  { id: 'OYA-48420', from: 'dubai', to: 'benghazi', mode: 'air', cargo: 'parts', title: ['قطع غيار سيارات', 'Car spare parts'], pcs: 2, kg: 18, cbm: .06, stage: 3, p: .45, days: [3, 2, 1, 0], eta: 3, price: 99, paid: false, door: false, to_name: ['علي بن عمر', 'Ali Ben Omar'] },
-  { id: 'OYA-47902', from: 'cairo', to: 'tripoli', mode: 'land', cargo: 'clothes', title: ['ملابس أطفال', "Children's clothing"], pcs: 9, kg: 130, cbm: .8, stage: 7, p: 1, days: [24, 23, 22, 21, 18, 17, 16, 15], eta: -15, price: 280, paid: true, door: false, to_name: ['محمد سالم', 'Mohamed Salem'] },
+  { id: 'OYA-48213', from: 'tripoli', to: 'benghazi', mode: 'standard', cargo: 'electronics', title: ['شاشات ومكبرات صوت', 'Screens and speakers'], pcs: 4, kg: 42, cbm: .2, stage: 2, p: .58, days: [2, 1, 0], eta: 3, price: 88, paid: false, door: false, pickup: false, to_name: ['محمد سالم', 'Mohamed Salem'] },
+  { id: 'OYA-48377', from: 'misrata', to: 'tripoli', mode: 'standard', cargo: 'furniture', title: ['طقم جلوس', 'Living room set'], pcs: 6, kg: 180, cbm: .9, stage: 4, p: 1, days: [3, 2, 1, 0, 0], eta: 0, price: 167, paid: true, door: true, pickup: true, to_name: ['محمد سالم', 'Mohamed Salem'] },
+  { id: 'OYA-48420', from: 'tripoli', to: 'sabha', mode: 'express', cargo: 'parts', title: ['قطع غيار سيارات', 'Car spare parts'], pcs: 2, kg: 18, cbm: .06, stage: 2, p: .35, days: [1, 0, 0], eta: 1, price: 67, paid: false, door: false, pickup: false, to_name: ['علي بن عمر', 'Ali Ben Omar'] },
+  { id: 'OYA-47902', from: 'benghazi', to: 'tobruk', mode: 'standard', cargo: 'clothes', title: ['ملابس أطفال', "Children's clothing"], pcs: 3, kg: 25, cbm: .12, stage: 5, p: 1, days: [12, 11, 11, 10, 9, 9], eta: -9, price: 37, paid: true, door: false, pickup: false, to_name: ['محمد سالم', 'Mohamed Salem'] },
 ];
 
-const WAREHOUSES = [
-  { k: 'guangzhou', lines: ['Oya Al Sabaq / OYA-2047', 'Sample Road 18, Baiyun District', 'Guangzhou, 510000, China'] },
-  { k: 'istanbul', lines: ['Oya Al Sabaq / OYA-2047', 'Örnek Sokak 12, Laleli', 'Istanbul, 34130, Türkiye'] },
-  { k: 'dubai', lines: ['Oya Al Sabaq / OYA-2047', 'Sample Street 7, Deira', 'Dubai, UAE'] },
-];
-const BRANCHES = [
-  { k: 'tripoli', hours: ['السبت إلى الخميس، 9:00 - 18:00', 'Saturday to Thursday, 9:00 - 18:00'] },
-  { k: 'misrata', hours: ['السبت إلى الخميس، 9:00 - 17:00', 'Saturday to Thursday, 9:00 - 17:00'] },
-  { k: 'benghazi', hours: ['السبت إلى الخميس، 9:00 - 17:00', 'Saturday to Thursday, 9:00 - 17:00'] },
-];
+const HOURS = ['السبت إلى الخميس، 9:00 - 18:00', 'Saturday to Thursday, 9:00 - 18:00'];
 const WALLET = [
-  { t: ['شحن رصيد من فرع طرابلس', 'Top-up at Tripoli branch'], d: 4, a: 300 },
-  { t: ['دفع الشحنة OYA-48377', 'Payment for OYA-48377'], d: 14, a: -380 },
-  { t: ['شحن رصيد من فرع طرابلس', 'Top-up at Tripoli branch'], d: 17, a: 700 },
-  { t: ['دفع الشحنة OYA-47902', 'Payment for OYA-47902'], d: 22, a: -280 },
+  { t: ['شحن رصيد من فرع طرابلس', 'Top-up at Tripoli branch'], d: 1, a: 200 },
+  { t: ['دفع الشحنة OYA-48377', 'Payment for OYA-48377'], d: 3, a: -167 },
+  { t: ['دفع الشحنة OYA-47902', 'Payment for OYA-47902'], d: 12, a: -37 },
+  { t: ['شحن رصيد من فرع طرابلس', 'Top-up at Tripoli branch'], d: 14, a: 300 },
 ];
-
-// Shipping lanes as [longitude, latitude].
-const SUEZ = [[101, 2.8], [97, 5.8], [80, 5.4], [60, 11], [51.5, 12.4], [45, 12], [43.2, 12.8], [41, 16], [38, 21], [34.6, 27], [32.6, 29.8], [32.4, 31.6]];
-const LANES = {
-  guangzhou: { sea: [[113.6, 21.8], [111.5, 16], [109.5, 9], [104.8, 1.4], [103.4, 1.2], ...SUEZ, [25, 33.6]] },
-  istanbul: { sea: [[28.2, 40.8], [26.6, 40.4], [25.8, 39.8], [25, 38.4], [24.4, 37.2], [22.9, 36.1], [20, 34.8]] },
-  dubai: { sea: [[55.6, 26], [56.5, 26.5], [57.4, 25.2], [60, 22.3], [57, 17], [52, 13], [45, 12], [43.2, 12.8], [41, 16], [38, 21], [34.6, 27], [32.6, 29.8], [32.4, 31.6], [25, 33.6]] },
-  cairo: { land: [[29.8, 30.9], [27.2, 31.2], [25.1, 31.5], [23.9, 32], [21.6, 32.6], [20.05, 32.1], [20.2, 30.75], [18.5, 30.4], [16.6, 31.1], [15.1, 32.2]] },
-  tunis: { land: [[10.6, 35.8], [10.6, 34.7], [10.1, 33.9], [11.5, 33.1]] },
-};
