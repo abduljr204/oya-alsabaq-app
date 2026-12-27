@@ -118,3 +118,6 @@ a.btn{text-decoration:none}
 #tour .roles{margin-top:22px;background:#0a1a3766;padding:5px;border-radius:16px}
 @media(min-width:900px){#roles{display:none}#tour ul{margin:18px 0 14px}}
 .turn{scale:-1 1}
+.due small{color:#c5d4ec;font-size:13px}.due b{flex:none}
+.tier{display:flex;gap:14px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line)}.tier>span{flex:1;display:flex;flex-wrap:wrap;gap:0 16px}.tier button{min-height:44px;font-weight:500}.tier>b{line-height:44px;white-space:nowrap;color:var(--blue);flex:none}
+.unit>span{font-size:14px}

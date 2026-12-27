@@ -3,7 +3,7 @@ const ICONS = {
   home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', box: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8', plus: 'M12 5v14M5 12h14',
   wallet: 'M4 7h14a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2zM4 7l11-3v3M16 13.5h.01', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM5 20c0-4 3-6 7-6s7 2 7 6',
   bell: 'M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4', search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l5 5', back: 'M5 12h14M12 5l7 7-7 7', next: 'M14 6l-6 6 6 6',
-  bolt: 'M13 3L5 14h6l-1 7 8-11h-6z', truck: 'M2 6h12v11H2zM14 10h4l4 4v3h-8M6.500 19.500a2 2 0 100-4 2 2 0 000 4zM17.500 19.500a2 2 0 100-4 2 2 0 000 4z',
+  truck: 'M2 6h12v11H2zM14 10h4l4 4v3h-8M6.500 19.500a2 2 0 100-4 2 2 0 000 4zM17.500 19.500a2 2 0 100-4 2 2 0 000 4z',
   store: 'M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-5h4v5', calc: 'M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1', check: 'M5 12.500l4.500 4.500L19 7.500', globe: 'M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18z', share: 'M12 15V4M8 7.500L12 4l4 3.500M5 13v7h14v-7',
 };
@@ -44,7 +44,7 @@ function smooth(p) {
 function routeMap(s) {
   const pts = routePoints(s), xs = pts.map(p => p[0]), ys = pts.map(p => -p[1]);
   const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
-  const k = Math.min((VB[0] - 90) / w, (VB[1] - 90) / h, 200);
+  const k = Math.min((VB[0] - 90) / w, (VB[1] - 90) / h, 500);
   const ox = VB[0] / 2 - k * (Math.min(...xs) + w / 2), oy = VB[1] / 2 - k * (Math.min(...ys) + h / 2);
   const P = pts.map(p => [p[0] * k + ox, -p[1] * k + oy]), d = smooth(P), A = P[0], B = P[P.length - 1];
   const tag = (p, t) => { const y = p[1] > VB[1] - 50 ? p[1] - 13 : p[1] + 21; return `<text x="${Math.min(VB[0] - 44, Math.max(44, p[0]))}" y="${y}" text-anchor="middle">${t}</text>`; };
@@ -57,12 +57,12 @@ function placeMarkers(root) {
     m.querySelector('.mk').setAttribute('transform', `translate(${q.x} ${q.y})`);
   }
 }
-// All of Libya: roads, branches with the parcels waiting in each, and trucks on the way.
+// All of Libya: roads, offices with the parcels waiting in each, and trucks on the way.
 function networkMap(list) {
   const at = p => [20 + (p[0] - 12.4) * 27.5, 34 + (33.1 - p[1]) * 27.5], C = Object.fromEntries(Object.keys(CITIES).map(k => [k, at(place(k))]));
   C.zawiya[0] -= 7; C.tripoli[0] += 5;
   const xy = k => C[k] || at(place(k));
-  const held = k => list.filter(s => s.stage < 2 ? s.from === k : s.stage > 2 && s.stage < LAST && s.to === k).length;
+  const held = k => list.filter(s => s.stage < 2 ? s.from === k : s.stage > 2 && s.stage < LAST && hub(s.to) === k).length;
   const lab = { tripoli: [0, -14], zawiya: [2, 24], misrata: [15, -4, 'start'], sirte: [0, 24], benghazi: [-14, 4, 'end'], bayda: [0, -14], tobruk: [0, 24], sabha: [15, 5, 'start'] };
   const truck = s => {
     const P = road(s.from, s.to).way.map(xy), len = P.slice(1).map((q, i) => Math.hypot(q[0] - P[i][0], q[1] - P[i][1]));
@@ -71,5 +71,5 @@ function networkMap(list) {
     const t = left / (len[i] || 1), q = [0, 1].map(j => P[i][j] + (P[i + 1][j] - P[i][j]) * t);
     return `<circle class="tk" cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="5.500"><title>${esc(s.id)}: ${route(s)}</title></circle>`;
   };
-  return `<svg class="map net" viewBox="0 0 360 230" role="img" aria-label="${L('خريطة الفروع والشحنات في الطريق', 'Map of branches and shipments on the road')}" preserveAspectRatio="xMidYMid slice"><path class="ld" transform="translate(${20 - 12.4 * 27.5} ${34 + 33.1 * 27.5}) scale(27.5)" d="${LAND}"/><path class="rd" d="${ROADS.map(([a, b]) => `M${xy(a)}L${xy(b)}`).join('')}"/>${list.filter(s => s.stage === 2).map(truck).join('')}${Object.keys(CITIES).map(k => { const [x, y] = C[k], [dx, dy, an] = lab[k], h = held(k); return `<circle class="bn" cx="${x}" cy="${y}" r="${h ? 9.5 : 4.5}"/>${h ? `<text class="ct" x="${x}" y="${y + 4}" text-anchor="middle">${h}</text>` : ''}<text direction="ltr" x="${x + dx}" y="${y + dy}" text-anchor="${an || 'middle'}">${city(k)}</text>`; }).join('')}</svg>`;
+  return `<svg class="map net" viewBox="0 0 360 230" role="img" aria-label="${L('خريطة المكاتب والشحنات في الطريق', 'Map of offices and shipments on the road')}" preserveAspectRatio="xMidYMid slice"><path class="ld" transform="translate(${20 - 12.4 * 27.5} ${34 + 33.1 * 27.5}) scale(27.5)" d="${LAND}"/><path class="rd" d="${ROADS.map(([a, b]) => `M${xy(a)}L${xy(b)}`).join('')}"/>${list.filter(s => s.stage === 2).map(truck).join('')}${Object.keys(CITIES).map(k => { const [x, y] = C[k], [dx, dy, an] = lab[k], h = held(k); return `<circle class="bn" cx="${x}" cy="${y}" r="${h ? 9.5 : 4.5}"/>${h ? `<text class="ct" x="${x}" y="${y + 4}" text-anchor="middle">${h}</text>` : ''}<text direction="ltr" x="${x + dx}" y="${y + dy}" text-anchor="${an || 'middle'}">${city(k)}</text>`; }).join('')}</svg>`;
 }

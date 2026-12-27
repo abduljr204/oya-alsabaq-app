@@ -10,35 +10,35 @@ Open `index.html` in a browser. There is nothing to install or build.
 | --- | --- | --- |
 | Tracking | Map, stages and expected date | Darb Assabil |
 | New shipment | Three steps, live price, tracking number | Darb Assabil |
-| Courier pickup | Collect from the sender's door, for a fee | Assumed for local delivery |
-| Wallet | Balance, payments, activity | Darb Assabil |
-| Branches | List of branches | Darb Assabil |
-| Price calculator | Standard and express prices in Libyan dinars | Oya's website has "Request Instant Quote" |
+| Courier pickup | Collect from the sender's door | Confirmed by the company |
+| Payment | Cash only, from the sender or the recipient | Cash only is confirmed; who pays is assumed |
+| Offices | List of offices | Darb Assabil |
+| Prices | One price per delivery area, searchable by town | The company's price leaflet |
 
 ## Four users
 
-The switch at the top (beside the phone on a computer) shows the app as each user. All four share the same shipments, so a step taken by one shows for the others. Add `#customer`, `#courier`, `#branch` or `#manager` to the address to open one directly.
+The switch at the top (beside the phone on a computer) shows the app as each user. All four share the same shipments, so a step taken by one shows for the others. Add `#customer`, `#courier`, `#office` or `#manager` to the address to open one directly.
 
 | User | What they can do |
 | --- | --- |
 | Customer | Everything in the table above, for their own shipments |
 | Courier | Today's pickups and deliveries, cash to collect, failed attempts, cash hand-in |
-| Branch staff | Receive and weigh, load the truck, record arrivals, hand over, cash in the branch |
-| Manager | Network map, figures, late shipments, all shipments, branches, prices |
+| Office staff | Receive and weigh, load the truck, record arrivals, hand over, cash in the office |
+| Manager | Network map, figures, late shipments, all shipments, offices, prices |
 
 There are no accounts or permissions in the demo. The real app needs a sign-in for each user.
 
 ## What is not real
 
-Rates, transit times, cities served, branches, customers and shipments in `js/data.js` are samples. There is no server, sign-in or payment. Changes are kept only in the visitor's own browser.
+Delivery areas and prices are real. Transit times, office locations, customers and shipments in `js/data.js` are samples. Between two towns outside Tripoli the demo charges the dearer town's price, which is assumed. There is no server or sign-in. Changes are kept only in the visitor's own browser.
 
 The logo was traced from a screenshot of the website. Replace `assets/logo-white.svg` and `assets/logo.svg` with the original files.
 
 ## Files
 
-- `js/data.js`: all sample data, rates, cities and roads
+- `js/data.js`: delivery areas and prices, sample data, roads
 - `js/app.js`: screens and actions
-- `js/staff.js`: courier, branch and manager screens, and the switch
+- `js/staff.js`: courier, office and manager screens, and the switch
 - `js/art.js`: icons, road scene, route map
 - `js/land.js`: coastlines from Natural Earth (public domain)
 - `css/app.css`: colours and layout

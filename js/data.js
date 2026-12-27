@@ -1,38 +1,73 @@
-// Sample data for the demo. Every rate, branch and shipment here is made up
-// and must be replaced with Oya Al Sabaq's real figures before launch.
+// Sample data for the demo. Offices, people, shipments and delivery times are made up.
+// Areas and prices are real: the company confirmed the leaflet they come from.
 // Text pairs are [Arabic, English]. All shipping is inside Libya.
 
-// at is [longitude, latitude].
-const CITIES = {
-  tripoli:  { n: ['طرابلس', 'Tripoli'], at: [13.19, 32.86] },
-  zawiya:   { n: ['الزاوية', 'Zawiya'], at: [12.73, 32.74] },
-  misrata:  { n: ['مصراتة', 'Misrata'], at: [15.09, 32.36] },
-  sirte:    { n: ['سرت', 'Sirte'], at: [16.59, 31.18] },
-  benghazi: { n: ['بنغازي', 'Benghazi'], at: [20.1, 32.1] },
-  bayda:    { n: ['البيضاء', 'Al Bayda'], at: [21.74, 32.76] },
-  tobruk:   { n: ['طبرق', 'Tobruk'], at: [23.94, 32.05] },
-  sabha:    { n: ['سبها', 'Sabha'], at: [14.43, 27.04] },
-};
-// Points where the main roads bend or meet.
-const JUNCTIONS = {
-  khoms: [14.26, 32.6], grein: [15.24, 31.45], lanuf: [18.5, 30.42], brega: [19.6, 30.33], ajdabiya: [20.22, 30.76],
-  marj: [20.83, 32.49], derna: [22.6, 32.7], gharyan: [13.02, 32.17], mizda: [12.98, 31.44], shwayrif: [14.26, 29.99], brak: [14.27, 27.55], waddan: [16.14, 29.16],
-};
-const ROADS = [
-  ['zawiya', 'tripoli'], ['tripoli', 'khoms'], ['khoms', 'misrata'], ['misrata', 'grein'], ['grein', 'sirte'], ['sirte', 'lanuf'], ['lanuf', 'brega'], ['brega', 'ajdabiya'], ['ajdabiya', 'benghazi'],
-  ['benghazi', 'marj'], ['marj', 'bayda'], ['bayda', 'derna'], ['derna', 'tobruk'], ['ajdabiya', 'tobruk'],
-  ['tripoli', 'gharyan'], ['gharyan', 'mizda'], ['mizda', 'shwayrif'], ['shwayrif', 'brak'], ['brak', 'sabha'], ['grein', 'waddan'], ['waddan', 'sabha'],
+// Delivery areas. Each tier is a price in dinars and its towns:
+// [key, Arabic, English, longitude, latitude, office that serves it]. Positions are approximate.
+const AREAS = [
+  { n: ['طرابلس', 'Tripoli'], tiers: [
+    [10, [['tripoli', 'طرابلس', 'Tripoli', 13.19, 32.86, 'tripoli']]],
+  ] },
+  { n: ['ضواحي طرابلس', 'Tripoli suburbs'], tiers: [
+    [20, [['injila', 'إنجيلة', 'Injila', 13.0, 32.77, 'tripoli'], ['sawani', 'السواني', 'Al Sawani', 13.07, 32.72, 'tripoli'], ['zahra', 'الزهراء', 'Al Zahra', 12.88, 32.68, 'tripoli'], ['saadiya', 'الساعدية', 'Al Saadiya', 12.98, 32.6, 'tripoli'], ['aziziya', 'العزيزية', 'Al Aziziya', 13.02, 32.53, 'tripoli'], ['benghashir', 'قصر بن غشير', 'Qasr Bin Ghashir', 13.18, 32.68, 'tripoli'], ['khamis', 'سوق الخميس مسيحل', 'Souq Al Khamis Msihel', 13.26, 32.54, 'tripoli'], ['karimiya', 'الكريمية', 'Al Karimiya', 13.13, 32.77, 'tripoli'], ['sabt', 'سوق السبت', 'Souq Al Sabt', 13.12, 32.6, 'tripoli']]],
+    [30, [['warshefana', 'ورشفانة', 'Warshefana', 12.92, 32.63, 'tripoli']]],
+  ] },
+  { n: ['غرب طرابلس', 'West of Tripoli'], tiers: [
+    [20, [['maya', 'الماية', 'Al Maya', 12.89, 32.78, 'zawiya'], ['zawiya', 'الزاوية', 'Zawiya', 12.73, 32.74, 'zawiya'], ['mutrud', 'المطرد', 'Al Mutrud', 12.65, 32.77, 'zawiya']]],
+    [25, [['surman', 'صرمان', 'Surman', 12.57, 32.75, 'zawiya'], ['sabratha', 'صبراتة', 'Sabratha', 12.48, 32.78, 'zawiya'], ['zuwara', 'زوارة', 'Zuwara', 12.08, 32.92, 'zawiya']]],
+    [30, [['ajaylat', 'العجيلات', 'Al Ajaylat', 12.38, 32.75, 'zawiya'], ['jamil', 'الجميل', 'Al Jamil', 12.06, 32.85, 'zawiya'], ['riqdalin', 'رقدالين', 'Riqdalin', 12.0, 32.9, 'zawiya'], ['zaltan', 'زلطن', 'Zaltan', 11.87, 32.95, 'zawiya']]],
+    [40, [['rasajdir', 'رأس جدير', 'Ras Ajdir', 11.56, 33.13, 'zawiya']]],
+  ] },
+  { n: ['شرق طرابلس', 'East of Tripoli'], tiers: [
+    [20, [['garabulli', 'القرة بوللي', 'Garabulli', 13.72, 32.74, 'tripoli'], ['qamata', 'قماطة', 'Qamata', 13.85, 32.7, 'tripoli'], ['khiyar', 'قصر خيار', 'Qasr Khiyar', 13.95, 32.69, 'tripoli'], ['khoms', 'الخمس', 'Al Khoms', 14.26, 32.6, 'misrata'], ['zliten', 'زليتن', 'Zliten', 14.57, 32.45, 'misrata'], ['misrata', 'مصراتة', 'Misrata', 15.09, 32.36, 'misrata']]],
+    [25, [['msallata', 'مسلاتة', 'Msallata', 14.04, 32.58, 'misrata']]],
+  ] },
+  { n: ['جنوب طرابلس', 'South of Tripoli'], tiers: [
+    [30, [['tarhuna', 'ترهونة', 'Tarhuna', 13.63, 32.43, 'tripoli'], ['baniwalid', 'بني وليد', 'Bani Walid', 13.99, 31.75, 'tripoli']]],
+  ] },
+  { n: ['الجبل الغربي', 'Western Mountain'], tiers: [
+    [25, [['gharyan', 'غريان', 'Gharyan', 13.02, 32.17, 'tripoli']]],
+    [35, [['asabiah', 'الأصابعة', 'Al Asabiah', 12.86, 32.03, 'tripoli'], ['rabta', 'الرابطة', 'Al Rabta', 12.84, 32.15, 'tripoli'], ['qawalish', 'القواليش', 'Al Qawalish', 12.7, 32.02, 'tripoli'], ['yafran', 'يفرن', 'Yafran', 12.53, 32.06, 'tripoli'], ['rujban', 'الرجبان', 'Al Rujban', 12.1, 31.97, 'tripoli'], ['zintan', 'الزنتان', 'Zintan', 12.25, 31.93, 'tripoli']]],
+    [40, [['rehibat', 'الرحيبات', 'Al Rehibat', 11.9, 31.88, 'tripoli'], ['jadu', 'جادو', 'Jadu', 12.03, 31.95, 'tripoli'], ['kabaw', 'كاباو', 'Kabaw', 11.32, 31.86, 'tripoli'], ['ruqayat', 'الرقيعات', 'Al Ruqayat', 11.95, 31.75, 'tripoli']]],
+    [45, [['tiji', 'تيجي', 'Tiji', 11.36, 32.02, 'tripoli'], ['badr', 'بدر', 'Badr', 11.5, 32.03, 'tripoli'], ['jawsh', 'الجوش', 'Al Jawsh', 11.67, 32.07, 'tripoli']]],
+  ] },
+  { n: ['المنطقة الوسطى', 'Central region'], tiers: [
+    [30, [['sirte', 'سرت', 'Sirte', 16.59, 31.18, 'sirte'], ['harawa', 'هراوة', 'Harawa', 17.2, 30.95, 'sirte'], ['binjawad', 'بن جواد', 'Bin Jawad', 18.08, 30.8, 'sirte'], ['nofaliya', 'النوفلية', 'Al Nofaliya', 17.83, 30.78, 'sirte'], ['lanuf', 'رأس لانوف', 'Ras Lanuf', 18.5, 30.42, 'sirte'], ['brega', 'البريقة', 'Brega', 19.6, 30.33, 'benghazi'], ['agheila', 'العقيلة', 'Al Agheila', 19.2, 30.26, 'benghazi'], ['ajdabiya', 'اجدابيا', 'Ajdabiya', 20.22, 30.76, 'benghazi']]],
+    [35, [['hun', 'هون', 'Hun', 15.94, 29.12, 'sirte'], ['sokna', 'سوكنة', 'Sokna', 15.78, 29.07, 'sirte'], ['waddan', 'ودان', 'Waddan', 16.14, 29.16, 'sirte'], ['jufra', 'الجفرة', 'Al Jufra', 15.9, 29.25, 'sirte']]],
+    [40, [['zella', 'زلة', 'Zella', 17.55, 28.55, 'sirte']]],
+  ] },
+  { n: ['المنطقة الشرقية', 'Eastern region'], tiers: [
+    [30, [['benghazi', 'بنغازي', 'Benghazi', 20.1, 32.1, 'benghazi']]],
+    [35, [['tocra', 'توكرة', 'Tocra', 20.57, 32.5, 'benghazi'], ['marj', 'المرج', 'Al Marj', 20.83, 32.49, 'benghazi'], ['abyar', 'الأبيار', 'Al Abyar', 20.6, 32.19, 'benghazi'], ['bayda', 'البيضاء', 'Al Bayda', 21.74, 32.76, 'bayda']]],
+    [40, [['qaminis', 'قمينس', 'Qaminis', 20.02, 31.66, 'benghazi'], ['suluq', 'سلوق', 'Suluq', 20.25, 31.67, 'benghazi'], ['shahhat', 'شحات', 'Shahhat', 21.86, 32.81, 'bayda'], ['susa', 'سوسة', 'Susa', 21.97, 32.88, 'bayda'], ['derna', 'درنة', 'Derna', 22.6, 32.7, 'bayda'], ['qubba', 'القبة', 'Al Qubba', 22.25, 32.76, 'bayda'], ['tobruk', 'طبرق', 'Tobruk', 23.94, 32.05, 'tobruk']]],
+    [50, [['musaid', 'امساعد', 'Musaid', 25.04, 31.6, 'tobruk']]],
+  ] },
+  { n: ['المنطقة الجنوبية', 'Southern region'], tiers: [
+    [35, [['sabha', 'سبها', 'Sabha', 14.43, 27.04, 'sabha'], ['mizda', 'مزدة', 'Mizda', 12.98, 31.44, 'tripoli'], ['shwayrif', 'الشويرف', 'Al Shwayrif', 14.26, 29.99, 'tripoli'], ['qaryat', 'القريات', 'Al Qaryat', 13.58, 30.4, 'tripoli']]],
+    [40, [['brak', 'براك الشاطئ', 'Brak Al Shati', 14.27, 27.55, 'sabha']]],
+    [45, [['ubari', 'أوباري', 'Ubari', 12.78, 26.59, 'sabha'], ['ummaranib', 'أم الأرانب', 'Umm Al Aranib', 14.75, 26.13, 'sabha'], ['wadiutba', 'وادي عتبة', 'Wadi Utba', 13.5, 25.95, 'sabha'], ['murzuq', 'مرزق', 'Murzuq', 13.92, 25.92, 'sabha'], ['traghen', 'تراغن', 'Traghen', 14.4, 25.93, 'sabha'], ['qatrun', 'القطرون', 'Al Qatrun', 14.63, 24.93, 'sabha']]],
+    [50, [['ghat', 'غات', 'Ghat', 10.18, 24.96, 'sabha']]],
+  ] },
+  { n: ['الجنوب الشرقي', 'South-east'], tiers: [
+    [50, [['jalu', 'جالو', 'Jalu', 21.55, 29.03, 'benghazi'], ['awjila', 'أوجلة', 'Awjila', 21.29, 29.11, 'benghazi'], ['wahat', 'الواحات', 'Al Wahat', 21.4, 29.25, 'benghazi'], ['kufra', 'الكفرة', 'Kufra', 23.31, 24.18, 'benghazi']]],
+  ] },
 ];
+const TOWNS = {}, PRICES = {};
+AREAS.forEach((a, i) => a.tiers.forEach(([price, towns], j) => {
+  PRICES[`${i}-${j}`] = price;
+  for (const [k, ar, en, x, y, office] of towns) TOWNS[k] = { n: [ar, en], at: [x, y], office, tier: `${i}-${j}` };
+}));
+// Cities with an office: assumed, the company has not confirmed them.
+const CITIES = Object.fromEntries(['tripoli', 'zawiya', 'misrata', 'sirte', 'benghazi', 'bayda', 'tobruk', 'sabha'].map(k => [k, TOWNS[k]]));
 
-const MODES = {
-  standard: { i: 'truck', n: ['عادي', 'Standard'], hint: ['السعر الأوفر', 'Lowest price'] },
-  express:  { i: 'bolt', n: ['سريع', 'Express'], hint: ['الأسرع وصولًا', 'Fastest arrival'] },
-};
-// Libyan dinars. The base covers the first BASE_KG; more distance costs more.
-const BASE_KG = 5;
-// The manager can change base, kg, express, door and pickup in the demo.
-const RATE = { base: 10, perKm: .02, kg: .5, kgPerKm: .001, express: 1.6, door: 10, pickup: 5 };
-const VOLUMETRIC = 5000;
+const JUNCTIONS = { grein: [15.24, 31.45] };
+const ROADS = [
+  ['zawiya', 'tripoli'], ['tripoli', 'garabulli'], ['garabulli', 'khoms'], ['khoms', 'misrata'], ['misrata', 'grein'], ['grein', 'sirte'], ['sirte', 'lanuf'], ['lanuf', 'brega'], ['brega', 'ajdabiya'], ['ajdabiya', 'benghazi'],
+  ['benghazi', 'marj'], ['marj', 'bayda'], ['bayda', 'derna'], ['derna', 'tobruk'], ['ajdabiya', 'tobruk'], ['tobruk', 'musaid'],
+  ['tripoli', 'gharyan'], ['gharyan', 'mizda'], ['mizda', 'shwayrif'], ['shwayrif', 'brak'], ['brak', 'sabha'], ['grein', 'waddan'], ['waddan', 'sabha'],
+  ['zawiya', 'sabratha'], ['sabratha', 'zuwara'], ['zuwara', 'rasajdir'], ['tripoli', 'tarhuna'], ['tarhuna', 'baniwalid'], ['gharyan', 'yafran'], ['yafran', 'zintan'], ['zintan', 'jadu'], ['jadu', 'jawsh'], ['jawsh', 'tiji'],
+  ['sabha', 'ubari'], ['ubari', 'ghat'], ['sabha', 'murzuq'], ['murzuq', 'qatrun'], ['ajdabiya', 'jalu'], ['jalu', 'kufra'],
+];
 
 const CARGO = {
   parcel:      ['طرد', 'Parcel'],
@@ -53,38 +88,32 @@ const STAGES = [
 ];
 const LAST = STAGES.length - 1;
 
+// paid means the cash was taken when the parcel was collected. out means the courier has it.
 // days[i] is how many days ago stage i happened. eta is days from today.
 const SHIPMENTS = [
-  { id: 'OYA-48213', me: true, by: ['شركة النور', 'Al Noor Company'], tel: '0912345601', addr: null, from: 'tripoli', to: 'benghazi', mode: 'standard', cargo: 'electronics', title: ['شاشات ومكبرات صوت', 'Screens and speakers'], pcs: 4, kg: 42, cbm: .2, stage: 2, p: .58, days: [2, 1, 0], eta: 3, price: 88, paid: false, door: false, pickup: false, to_name: ['محمد سالم', 'Mohamed Salem'] },
-  { id: 'OYA-48377', me: true, by: ['معرض البيت', 'Al Bayt Furniture'], tel: '0912345602', addr: ['حي الأندلس، قرب المسجد', 'Hay Al-Andalus, near the mosque'], from: 'misrata', to: 'tripoli', mode: 'standard', cargo: 'furniture', title: ['طقم جلوس', 'Living room set'], pcs: 6, kg: 180, cbm: .9, stage: 4, p: 1, days: [3, 2, 1, 0, 0], eta: 0, price: 167, paid: true, door: true, pickup: true, to_name: ['محمد سالم', 'Mohamed Salem'] },
-  { id: 'OYA-48420', me: true, by: ['محمد سالم', 'Mohamed Salem'], tel: '0912345603', addr: null, from: 'tripoli', to: 'sabha', mode: 'express', cargo: 'parts', title: ['قطع غيار سيارات', 'Car spare parts'], pcs: 2, kg: 18, cbm: .06, stage: 2, p: .35, days: [1, 0, 0], eta: 1, price: 67, paid: false, door: false, pickup: false, to_name: ['علي بن عمر', 'Ali Ben Omar'] },
-  { id: 'OYA-47902', me: true, by: ['محل الطفل', 'Al Tifl Shop'], tel: '0912345602', addr: null, from: 'benghazi', to: 'tobruk', mode: 'standard', cargo: 'clothes', title: ['ملابس أطفال', "Children's clothing"], pcs: 3, kg: 25, cbm: .12, stage: 5, p: 1, days: [12, 11, 11, 10, 9, 9], eta: -9, price: 37, paid: true, door: false, pickup: false, to_name: ['محمد سالم', 'Mohamed Salem'] },
-  // Other customers' shipments: only staff see these. Prices come from RATE.
-  { id: 'OYA-48402', from: 'benghazi', to: 'tripoli', mode: 'express', cargo: 'electronics', title: ['هاتف', 'Mobile phone'], pcs: 1, kg: 1, cbm: 0.004, stage: 4, p: 1, days: [2, 2, 1, 0, 0], eta: 0, paid: false, pickup: false, paddr: null, door: true, addr: ['بن عاشور، عمارة 14', 'Ben Ashour, building 14'], by: ['إلكترونيات المدينة', 'City Electronics'], to_name: ['سالمة الورفلي', 'Salma Al-Werfalli'], tel: '0912345611' },
-  { id: 'OYA-48409', from: 'sabha', to: 'tripoli', mode: 'standard', cargo: 'parcel', title: ['تمور', 'Dates'], pcs: 3, kg: 24, cbm: 0.05, stage: 4, p: 1, days: [5, 4, 3, 0, 0], eta: 0, paid: true, pickup: false, paddr: null, door: true, addr: ['قرقارش، شارع البحر', 'Gargaresh, sea road'], by: ['مزارع الجنوب', 'Southern Farms'], to_name: ['يوسف قريرة', 'Youssef Grera'], tel: '0912345612' },
-  { id: 'OYA-48431', from: 'tripoli', to: 'misrata', mode: 'standard', cargo: 'clothes', title: ['فساتين', 'Dresses'], pcs: 2, kg: 7, cbm: 0.04, stage: 0, p: 0, days: [0], eta: 3, paid: false, pickup: true, paddr: ['النوفليين، قرب المدرسة', 'Al-Nofleen, near the school'], door: true, addr: ['وسط المدينة', 'City centre'], by: ['هناء الشريف', 'Hana Al-Sharif'], to_name: ['مريم علي', 'Mariam Ali'], tel: '0912345613' },
-  { id: 'OYA-48433', from: 'tripoli', to: 'benghazi', mode: 'express', cargo: 'documents', title: ['عقود', 'Contracts'], pcs: 1, kg: 1, cbm: 0.002, stage: 0, p: 0, days: [0], eta: 2, paid: true, pickup: true, paddr: ['شارع الجمهورية، الدور 3', 'Jumhuria Street, floor 3'], door: false, addr: null, by: ['مكتب الأمان', 'Al Aman Office'], to_name: ['فرج المجبري', 'Faraj Al-Majbri'], tel: '0912345614' },
-  { id: 'OYA-48435', from: 'tripoli', to: 'sirte', mode: 'standard', cargo: 'parts', title: ['بطاريات', 'Batteries'], pcs: 2, kg: 32, cbm: 0.03, stage: 0, p: 0, days: [0], eta: 3, paid: false, pickup: false, paddr: null, door: false, addr: null, by: ['ورشة السريع', 'Al Saree Workshop'], to_name: ['عادل عمران', 'Adel Omran'], tel: '0912345615' },
-  { id: 'OYA-48436', from: 'tripoli', to: 'benghazi', mode: 'standard', cargo: 'parcel', title: ['مستحضرات تجميل', 'Cosmetics'], pcs: 1, kg: 6, cbm: 0.03, stage: 0, p: 0, days: [0], eta: 5, paid: false, pickup: false, paddr: null, door: true, addr: ['الفويهات', 'Al-Fuwayhat'], by: ['نور للتجميل', 'Noor Beauty'], to_name: ['إيمان بوشناف', 'Eman Bushnaf'], tel: '0912345616' },
-  { id: 'OYA-48428', from: 'tripoli', to: 'misrata', mode: 'standard', cargo: 'electronics', title: ['طابعة', 'Printer'], pcs: 1, kg: 12, cbm: 0.07, stage: 1, p: 0, days: [1, 0], eta: 2, paid: true, pickup: false, paddr: null, door: false, addr: null, by: ['دار المكتب', 'Dar Al-Maktab'], to_name: ['طارق بادي', 'Tarek Badi'], tel: '0912345617' },
-  { id: 'OYA-48429', from: 'tripoli', to: 'zawiya', mode: 'express', cargo: 'parcel', title: ['هدية', 'Gift'], pcs: 1, kg: 3, cbm: 0.02, stage: 1, p: 0, days: [0, 0], eta: 1, paid: false, pickup: false, paddr: null, door: true, addr: ['شارع عمر المختار', 'Omar Al-Mukhtar Street'], by: ['ليلى منصور', 'Layla Mansour'], to_name: ['أسماء منصور', 'Asma Mansour'], tel: '0912345618' },
-  { id: 'OYA-48418', from: 'zawiya', to: 'tripoli', mode: 'standard', cargo: 'furniture', title: ['كراسي', 'Chairs'], pcs: 4, kg: 30, cbm: 0.3, stage: 2, p: 0.6, days: [2, 1, 0], eta: 1, paid: false, pickup: false, paddr: null, door: true, addr: ['عين زارة', 'Ain Zara'], by: ['أثاث الساحل', 'Coast Furniture'], to_name: ['وليد الترهوني', 'Walid Al-Tarhuni'], tel: '0912345619' },
-  { id: 'OYA-48411', from: 'tobruk', to: 'tripoli', mode: 'standard', cargo: 'parts', title: ['محرك', 'Engine'], pcs: 1, kg: 95, cbm: 0.25, stage: 2, p: 0.72, days: [8, 7, 6], eta: -2, paid: false, pickup: false, paddr: null, door: false, addr: null, by: ['قطع الشرق', 'East Parts'], to_name: ['نبيل الغرياني', 'Nabil Al-Gharyani'], tel: '0912345620' },
-  { id: 'OYA-48405', from: 'misrata', to: 'tripoli', mode: 'standard', cargo: 'clothes', title: ['أحذية', 'Shoes'], pcs: 2, kg: 8, cbm: 0.05, stage: 4, p: 1, days: [3, 3, 2, 1, 1], eta: -1, paid: false, pickup: false, paddr: null, door: false, addr: null, by: ['أحذية مصراتة', 'Misrata Shoes'], to_name: ['رمضان الفيتوري', 'Ramadan Al-Fitouri'], tel: '0912345621' },
-  { id: 'OYA-48399', from: 'benghazi', to: 'tripoli', mode: 'standard', cargo: 'documents', title: ['شهادات', 'Certificates'], pcs: 1, kg: 1, cbm: 0.002, stage: 4, p: 1, days: [6, 5, 4, 0, 0], eta: 0, paid: true, pickup: false, paddr: null, door: false, addr: null, by: ['هدى العبيدي', 'Huda Al-Obeidi'], to_name: ['سناء العبيدي', 'Sana Al-Obeidi'], tel: '0912345622' },
-  { id: 'OYA-48415', from: 'misrata', to: 'benghazi', mode: 'standard', cargo: 'parcel', title: ['أدوات منزلية', 'Kitchenware'], pcs: 3, kg: 22, cbm: 0.1, stage: 2, p: 0.5, days: [2, 1, 1], eta: 3, paid: true, pickup: false, paddr: null, door: true, addr: ['الصابري', 'Al-Sabri'], by: ['بيت مصراتة', 'Bayt Misrata'], to_name: ['حسن الزوي', 'Hassan Al-Zway'], tel: '0912345623' },
-  { id: 'OYA-48416', from: 'benghazi', to: 'bayda', mode: 'express', cargo: 'electronics', title: ['حاسوب', 'Laptop'], pcs: 1, kg: 3, cbm: 0.02, stage: 1, p: 0, days: [0, 0], eta: 1, paid: true, pickup: false, paddr: null, door: false, addr: null, by: ['تقنية بنغازي', 'Benghazi Tech'], to_name: ['منى حمد', 'Mona Hamad'], tel: '0912345624' },
-  { id: 'OYA-48408', from: 'sirte', to: 'sabha', mode: 'standard', cargo: 'furniture', title: ['خزانة', 'Wardrobe'], pcs: 2, kg: 60, cbm: 0.5, stage: 4, p: 1, days: [7, 6, 5, 1, 1], eta: -1, paid: false, pickup: false, paddr: null, door: true, addr: ['حي المهدية', 'Al-Mahdia'], by: ['أثاث سرت', 'Sirte Furniture'], to_name: ['إبراهيم السبهاوي', 'Ibrahim Al-Sabhawi'], tel: '0912345625' },
+  { id: 'OYA-48213', me: true, by: ['شركة النور', 'Al Noor Company'], tel: '0912345601', addr: null, from: 'tripoli', to: 'benghazi', cargo: 'electronics', title: ['شاشات ومكبرات صوت', 'Screens and speakers'], pcs: 4, kg: 42, stage: 2, p: .58, days: [2, 1, 0], eta: 3, paid: false, door: false, pickup: false, to_name: ['محمد سالم', 'Mohamed Salem'] },
+  { id: 'OYA-48377', me: true, by: ['معرض البيت', 'Al Bayt Furniture'], tel: '0912345602', addr: ['حي الأندلس، قرب المسجد', 'Hay Al-Andalus, near the mosque'], from: 'misrata', to: 'tripoli', cargo: 'furniture', title: ['طقم جلوس', 'Living room set'], pcs: 6, kg: 180, stage: 4, p: 1, days: [3, 2, 1, 0, 0], eta: 0, paid: true, out: true, door: true, pickup: true, to_name: ['محمد سالم', 'Mohamed Salem'] },
+  { id: 'OYA-48420', me: true, by: ['محمد سالم', 'Mohamed Salem'], tel: '0912345603', addr: null, from: 'tripoli', to: 'sabha', cargo: 'parts', title: ['قطع غيار سيارات', 'Car spare parts'], pcs: 2, kg: 18, stage: 2, p: .35, days: [1, 0, 0], eta: 1, paid: false, door: false, pickup: false, to_name: ['علي بن عمر', 'Ali Ben Omar'] },
+  { id: 'OYA-47902', me: true, by: ['محل الطفل', 'Al Tifl Shop'], tel: '0912345602', addr: null, from: 'benghazi', to: 'tobruk', cargo: 'clothes', title: ['ملابس أطفال', "Children's clothing"], pcs: 3, kg: 25, stage: 5, p: 1, days: [12, 11, 11, 10, 9, 9], eta: -9, paid: true, door: false, pickup: false, to_name: ['محمد سالم', 'Mohamed Salem'] },
+  // Other customers' shipments: only staff see these. Prices come from PRICES.
+  { id: 'OYA-48402', from: 'benghazi', to: 'tripoli', cargo: 'electronics', title: ['هاتف', 'Mobile phone'], pcs: 1, kg: 1, stage: 4, p: 1, days: [2, 2, 1, 0, 0], eta: 0, paid: false, out: true, pickup: false, paddr: null, door: true, addr: ['بن عاشور، عمارة 14', 'Ben Ashour, building 14'], by: ['إلكترونيات المدينة', 'City Electronics'], to_name: ['سالمة الورفلي', 'Salma Al-Werfalli'], tel: '0912345611' },
+  { id: 'OYA-48409', from: 'sabha', to: 'tripoli', cargo: 'parcel', title: ['تمور', 'Dates'], pcs: 3, kg: 24, stage: 4, p: 1, days: [5, 4, 3, 0, 0], eta: 0, paid: true, pickup: false, paddr: null, door: true, addr: ['قرقارش، شارع البحر', 'Gargaresh, sea road'], by: ['مزارع الجنوب', 'Southern Farms'], to_name: ['يوسف قريرة', 'Youssef Grera'], tel: '0912345612' },
+  { id: 'OYA-48431', from: 'tripoli', to: 'misrata', cargo: 'clothes', title: ['فساتين', 'Dresses'], pcs: 2, kg: 7, stage: 0, p: 0, days: [0], eta: 3, paid: false, pickup: true, paddr: ['النوفليين، قرب المدرسة', 'Al-Nofleen, near the school'], door: true, addr: ['وسط المدينة', 'City centre'], by: ['هناء الشريف', 'Hana Al-Sharif'], to_name: ['مريم علي', 'Mariam Ali'], tel: '0912345613' },
+  { id: 'OYA-48433', from: 'tripoli', to: 'benghazi', cargo: 'documents', title: ['عقود', 'Contracts'], pcs: 1, kg: 1, stage: 0, p: 0, days: [0], eta: 2, paid: true, pickup: true, paddr: ['شارع الجمهورية، الدور 3', 'Jumhuria Street, floor 3'], door: false, addr: null, by: ['مكتب الأمان', 'Al Aman Office'], to_name: ['فرج المجبري', 'Faraj Al-Majbri'], tel: '0912345614' },
+  { id: 'OYA-48435', from: 'tripoli', to: 'sirte', cargo: 'parts', title: ['بطاريات', 'Batteries'], pcs: 2, kg: 32, stage: 0, p: 0, days: [0], eta: 3, paid: false, pickup: false, paddr: null, door: false, addr: null, by: ['ورشة السريع', 'Al Saree Workshop'], to_name: ['عادل عمران', 'Adel Omran'], tel: '0912345615' },
+  { id: 'OYA-48436', from: 'tripoli', to: 'benghazi', cargo: 'parcel', title: ['مستحضرات تجميل', 'Cosmetics'], pcs: 1, kg: 6, stage: 0, p: 0, days: [0], eta: 5, paid: false, pickup: false, paddr: null, door: true, addr: ['الفويهات', 'Al-Fuwayhat'], by: ['نور للتجميل', 'Noor Beauty'], to_name: ['إيمان بوشناف', 'Eman Bushnaf'], tel: '0912345616' },
+  { id: 'OYA-48428', from: 'tripoli', to: 'misrata', cargo: 'electronics', title: ['طابعة', 'Printer'], pcs: 1, kg: 12, stage: 1, p: 0, days: [1, 0], eta: 2, paid: true, pickup: false, paddr: null, door: false, addr: null, by: ['دار المكتب', 'Dar Al-Maktab'], to_name: ['طارق بادي', 'Tarek Badi'], tel: '0912345617' },
+  { id: 'OYA-48429', from: 'tripoli', to: 'zuwara', cargo: 'parcel', title: ['هدية', 'Gift'], pcs: 1, kg: 3, stage: 1, p: 0, days: [0, 0], eta: 1, paid: false, pickup: false, paddr: null, door: true, addr: ['شارع عمر المختار', 'Omar Al-Mukhtar Street'], by: ['ليلى منصور', 'Layla Mansour'], to_name: ['أسماء منصور', 'Asma Mansour'], tel: '0912345618' },
+  { id: 'OYA-48418', from: 'zawiya', to: 'tripoli', cargo: 'furniture', title: ['كراسي', 'Chairs'], pcs: 4, kg: 30, stage: 2, p: 0.6, days: [2, 1, 0], eta: 1, paid: false, pickup: false, paddr: null, door: true, addr: ['عين زارة', 'Ain Zara'], by: ['أثاث الساحل', 'Coast Furniture'], to_name: ['وليد الترهوني', 'Walid Al-Tarhuni'], tel: '0912345619' },
+  { id: 'OYA-48411', from: 'tobruk', to: 'tripoli', cargo: 'parts', title: ['محرك', 'Engine'], pcs: 1, kg: 95, stage: 2, p: 0.72, days: [8, 7, 6], eta: -2, paid: false, pickup: false, paddr: null, door: false, addr: null, by: ['قطع الشرق', 'East Parts'], to_name: ['نبيل الغرياني', 'Nabil Al-Gharyani'], tel: '0912345620' },
+  { id: 'OYA-48405', from: 'misrata', to: 'tripoli', cargo: 'clothes', title: ['أحذية', 'Shoes'], pcs: 2, kg: 8, stage: 4, p: 1, days: [3, 3, 2, 1, 1], eta: -1, paid: false, pickup: false, paddr: null, door: false, addr: null, by: ['أحذية مصراتة', 'Misrata Shoes'], to_name: ['رمضان الفيتوري', 'Ramadan Al-Fitouri'], tel: '0912345621' },
+  { id: 'OYA-48399', from: 'benghazi', to: 'tripoli', cargo: 'documents', title: ['شهادات', 'Certificates'], pcs: 1, kg: 1, stage: 4, p: 1, days: [6, 5, 4, 0, 0], eta: 0, paid: true, pickup: false, paddr: null, door: false, addr: null, by: ['هدى العبيدي', 'Huda Al-Obeidi'], to_name: ['سناء العبيدي', 'Sana Al-Obeidi'], tel: '0912345622' },
+  { id: 'OYA-48415', from: 'misrata', to: 'benghazi', cargo: 'parcel', title: ['أدوات منزلية', 'Kitchenware'], pcs: 3, kg: 22, stage: 2, p: 0.5, days: [2, 1, 1], eta: 3, paid: true, pickup: false, paddr: null, door: true, addr: ['الصابري', 'Al-Sabri'], by: ['بيت مصراتة', 'Bayt Misrata'], to_name: ['حسن الزوي', 'Hassan Al-Zway'], tel: '0912345623' },
+  { id: 'OYA-48416', from: 'benghazi', to: 'bayda', cargo: 'electronics', title: ['حاسوب', 'Laptop'], pcs: 1, kg: 3, stage: 1, p: 0, days: [0, 0], eta: 1, paid: true, pickup: false, paddr: null, door: false, addr: null, by: ['تقنية بنغازي', 'Benghazi Tech'], to_name: ['منى حمد', 'Mona Hamad'], tel: '0912345624' },
+  { id: 'OYA-48408', from: 'sirte', to: 'sabha', cargo: 'furniture', title: ['خزانة', 'Wardrobe'], pcs: 2, kg: 60, stage: 4, p: 1, days: [7, 6, 5, 1, 1], eta: -1, paid: false, pickup: false, paddr: null, door: true, addr: ['حي المهدية', 'Al-Mahdia'], by: ['أثاث سرت', 'Sirte Furniture'], to_name: ['إبراهيم السبهاوي', 'Ibrahim Al-Sabhawi'], tel: '0912345625' },
 ];
 
 const HOURS = ['السبت إلى الخميس، 9:00 - 18:00', 'Saturday to Thursday, 9:00 - 18:00'];
-const WALLET = [
-  { t: ['شحن رصيد من فرع طرابلس', 'Top-up at Tripoli branch'], d: 1, a: 200 },
-  { t: ['دفع الشحنة OYA-48377', 'Payment for OYA-48377'], d: 3, a: -167 },
-  { t: ['دفع الشحنة OYA-47902', 'Payment for OYA-47902'], d: 12, a: -37 },
-  { t: ['شحن رصيد من فرع طرابلس', 'Top-up at Tripoli branch'], d: 14, a: 300 },
-];
-
 // Manager's sample figures: bookings by weekday, Sunday first, and the average price.
 const BY_WEEKDAY = [46, 41, 44, 39, 52, 8, 43];
-const AVERAGE_PRICE = 34;
+const AVERAGE_PRICE = 28;
