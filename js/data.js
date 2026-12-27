@@ -19,7 +19,7 @@ const AREAS = [
     [40, [['rasajdir', 'رأس جدير', 'Ras Ajdir', 11.56, 33.13, 'zawiya']]],
   ] },
   { n: ['شرق طرابلس', 'East of Tripoli'], tiers: [
-    [20, [['garabulli', 'القرة بوللي', 'Garabulli', 13.72, 32.74, 'tripoli'], ['qamata', 'قماطة', 'Qamata', 13.85, 32.7, 'tripoli'], ['khiyar', 'قصر خيار', 'Qasr Khiyar', 13.95, 32.69, 'tripoli'], ['khoms', 'الخمس', 'Al Khoms', 14.26, 32.6, 'misrata'], ['zliten', 'زليتن', 'Zliten', 14.57, 32.45, 'misrata'], ['misrata', 'مصراتة', 'Misrata', 15.09, 32.36, 'misrata']]],
+    [20, [['garabulli', 'القرة بوللي', 'Garabulli', 13.72, 32.74, 'tripoli'], ['qamata', 'قماطة', 'Qamata', 13.85, 32.7, 'tripoli'], ['ghanima', 'الغنيمة', 'Al Ghanima', 14.07, 32.68, 'misrata'], ['khiyar', 'قصر خيار', 'Qasr Khiyar', 13.95, 32.69, 'tripoli'], ['khoms', 'الخمس', 'Al Khoms', 14.26, 32.6, 'misrata'], ['zliten', 'زليتن', 'Zliten', 14.57, 32.45, 'misrata'], ['misrata', 'مصراتة', 'Misrata', 15.09, 32.36, 'misrata']]],
     [25, [['msallata', 'مسلاتة', 'Msallata', 14.04, 32.58, 'misrata']]],
   ] },
   { n: ['جنوب طرابلس', 'South of Tripoli'], tiers: [
