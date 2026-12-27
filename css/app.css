@@ -121,3 +121,5 @@ a.btn{text-decoration:none}
 .due small{color:#c5d4ec;font-size:13px}.due b{flex:none}
 .tier{display:flex;gap:14px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line)}.tier>span{flex:1;display:flex;flex-wrap:wrap;gap:0 16px}.tier button{min-height:44px;font-weight:500}.tier>b{line-height:44px;white-space:nowrap;color:var(--blue);flex:none}
 .unit>span{font-size:14px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;margin-top:18px}
+.err:empty{display:none}

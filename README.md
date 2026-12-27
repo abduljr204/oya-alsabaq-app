@@ -30,7 +30,7 @@ There are no accounts or permissions in the demo. The real app needs a sign-in f
 
 ## What is not real
 
-Delivery areas and prices are real. Transit times, office locations, customers and shipments in `js/data.js` are samples. Between two towns outside Tripoli the demo charges the dearer town's price, which is assumed. There is no server or sign-in. Changes are kept only in the visitor's own browser.
+Delivery areas, prices and the parcel limits (40 cm a side, 5 kg) are real. Transit times, office locations, customers and shipments in `js/data.js` are samples. Between two towns outside Tripoli the demo charges the dearer town's price, which is assumed. There is no server or sign-in. Changes are kept only in the visitor's own browser.
 
 The logo was traced from a screenshot of the website. Replace `assets/logo-white.svg` and `assets/logo.svg` with the original files.
 
