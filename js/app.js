@@ -1,6 +1,6 @@
-const KEY = 'oya-demo-5', $ = q => document.querySelector(q), DAY = 864e5;
-const fresh = () => ({ lang: 'ar', at: 'home', id: null, trail: [], filter: 'active', step: 0, seen: false, role: 'customer', where: '', office: 'tripoli', queue: 'receive', all: 'active', did: [], cash: [], earned: 0, booked: 0, rate: { ...PRICES }, find: '', weigh: '', side: '', failing: false, list: structuredClone(SHIPMENTS).map(s => ({ ...s, payer: s.paid ? 'from' : 'to', paid: s.paid && s.stage > 0, price: cost(s, PRICES).total })), born: Date.now(), q: '', err: '', d: draft() });
-const draft = () => ({ from: 'tripoli', to: 'benghazi', cargo: 'parcel', kg: 2, l: 30, w: 20, h: 10, name: '', phone: '', pickup: false, paddr: '', door: true, addr: '', payer: 'to' });
+const KEY = 'oya-demo-6', $ = q => document.querySelector(q), DAY = 864e5;
+const fresh = () => ({ lang: 'ar', at: 'home', id: null, trail: [], filter: 'active', step: 0, seen: false, role: 'customer', where: '', office: 'tripoli', queue: 'receive', all: 'active', did: [], cash: structuredClone(CASH), earned: 0, booked: 0, rate: { ...PRICES }, find: '', weigh: '', side: '', failing: false, list: structuredClone(SHIPMENTS).map(s => ({ ...s, payer: s.paid ? 'from' : 'to', paid: s.paid && s.stage > 0, price: cost(s, PRICES).total })), born: Date.now(), q: '', err: '', d: draft() });
+const draft = () => ({ from: 'tripoli', to: 'benghazi', cargo: 'parcel', kg: 2, l: 30, w: 20, h: 10, name: '', phone: '', pickup: false, paddr: '', door: true, addr: '', payer: 'to', cod: false, goods: '' });
 let S = fresh();
 try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && Date.now() - o.born < 7 * DAY) S = { ...S, ...o }; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
@@ -52,7 +52,8 @@ function cost(x, r = S.rate) {
 const span = q => L(`${n(q.lo + '-' + q.hi)} أيام`, `${n(q.lo + '-' + q.hi)} days`);
 function priceBox() {
   const q = cost(S.d);
-  return `<div><span class="dim">${L('سعر التوصيل', 'Delivery price')}</span><br><strong>${lyd(q.total)}</strong></div><div class="end">${span(q)}</div><p class="dim">${L('الدفع نقدًا فقط.', 'Cash only.')} ${limits()}</p>`;
+  const goods = S.d.cod && +S.d.goods > 0 && S.at === 'ship' ? `<p>${L(`يدفع المستلم ${lyd(+S.d.goods + (S.d.payer === 'to' ? q.total : 0))} نقدًا: ${lyd(+S.d.goods)} للمنتج${S.d.payer === 'to' ? ` و${lyd(q.total)} للتوصيل` : ''}.`, `Recipient pays ${lyd(+S.d.goods + (S.d.payer === 'to' ? q.total : 0))} in cash: ${lyd(+S.d.goods)} for the product${S.d.payer === 'to' ? ` and ${lyd(q.total)} for delivery` : ''}.`)}</p>` : '';
+  return `<div><span class="dim">${L('سعر التوصيل', 'Delivery price')}</span><br><strong>${lyd(q.total)}</strong></div><div class="end">${span(q)}</div>${goods}<p class="dim">${L('الدفع نقدًا فقط.', 'Cash only.')} ${limits()}</p>`;
 }
 
 const bar = t => `<header class="bar"><button data-act="back" aria-label="${L('رجوع', 'Back')}">${icon('back', 'flip')}</button><h1>${t}</h1></header>`;
@@ -65,6 +66,17 @@ function refuse(kg, ...sides) {
   if (+kg > MAX.kg) return L(`لا نقبل طردًا أثقل من ${n(MAX.kg)} كجم.`, `We can't accept a parcel over ${n(MAX.kg)} kg.`);
   if (sides.some(v => +v > MAX.side)) return L(`لا نقبل طردًا يزيد أحد أضلاعه على ${n(MAX.side)} سم.`, `We can't accept a parcel with a side over ${n(MAX.side)} cm.`);
   return '';
+}
+// Cash still to be taken: the delivery fee, and the product price if the sender asked for it.
+const goodsDue = s => s.stage < LAST ? s.goods || 0 : 0;
+const unpaid = s => !s.paid || goodsDue(s) > 0;
+const sentByMe = s => s.me && s.by[1] === 'Mohamed Salem';
+const split = (fee, goods) => [goods && L(`المنتج ${lyd(goods)}`, `Product ${lyd(goods)}`), fee && L(`التوصيل ${lyd(fee)}`, `Delivery ${lyd(fee)}`)].filter(Boolean).join(L('، ', ', '));
+function payBox(s) {
+  const g = goodsDue(s), fee = s.paid ? 0 : s.price, at = s.payer === 'to' ? fee : 0, last = s.door ? L('يدفعها المستلم للمندوب عند التسليم', 'Recipient pays the courier on delivery') : L('يدفعها المستلم في المكتب', 'Recipient pays at the office');
+  const box = (note, parts, v) => `<p class="due"><span>${note}<br><small>${parts}</small></span><b>${lyd(v)}</b></p>`;
+  const money = S.cash.find(c => c.id === s.id && c.goods);
+  return (fee && !at ? box(cashNote(s), split(fee, 0), fee) : '') + (g + at ? box(last, split(at, g), g + at) : '') + (sentByMe(s) && s.goods && s.stage === LAST ? `<p class="due"><span>${L('ثمن المنتج', 'Product money')}<br><small>${money?.returned ? L('استلمته من المكتب', 'You received it at the office') : money?.in ? L(`جاهز لك في مكتب ${city(s.from)}`, `Ready for you at the ${city(s.from)} office`) : L('حصّله المندوب، في الطريق إلى المكتب', 'The courier has it and will bring it to the office')}</small></span><b>${lyd(s.goods)}</b></p>` : '');
 }
 const cashNote = s => s.payer === 'from' ? s.pickup ? L('يدفعها المرسل للمندوب عند الاستلام', 'Sender pays the courier at pickup') : L('يدفعها المرسل في المكتب', 'Sender pays at the office') : s.door ? L('يدفعها المستلم للمندوب عند التسليم', 'Recipient pays the courier on delivery') : L('يدفعها المستلم في المكتب', 'Recipient pays at the office');
 const field = (k, t, a = '') => `<label class="f">${t}<input id="d-${k}" data-d="${k}" value="${esc(S.d[k])}" ${a}></label>`;
@@ -91,14 +103,14 @@ const V = {
 <div class="hd"><h2>${L('شحنات أخرى', 'Other shipments')}</h2><button class="link" data-go="shipments">${L('عرض الكل', 'See all')}</button></div><ul class="rows">${mine().filter(s => s !== live).slice(0, 3).map(shipRow).join('')}</ul></div>`;
   },
   shipments() {
-    const f = { active: s => s.stage < LAST, unpaid: s => !s.paid, done: s => s.stage === LAST }, list = mine().filter(f[S.filter]);
+    const f = { active: s => s.stage < LAST, unpaid, done: s => s.stage === LAST }, list = mine().filter(f[S.filter]);
     return `<div class="page"><h1>${L('شحناتي', 'My shipments')}</h1><div class="sheet"><div class="chips">${[['active', L('الحالية', 'Active')], ['unpaid', L('غير مدفوعة', 'Unpaid')], ['done', L('تم تسليمها', 'Delivered')]].map(([k, t]) => `<button class="${S.filter === k ? 'on' : ''}" aria-pressed="${S.filter === k}" data-set="filter:${k}">${t} ${n(mine().filter(f[k]).length)}</button>`).join('')}</div>
 <ul class="rows">${list.map(shipRow).join('') || `<li class="row dim">${L('لا توجد شحنات هنا.', 'No shipments here.')}</li>`}</ul></div></div>`;
   },
   detail() {
     const s = byId(S.id) || mine()[0];
     return `${bar(title(s))}${routeMap(s)}<div class="sheet"><div class="hd"><div>${status(s)}<h2 class="num">${esc(s.id)}</h2></div><div class="end"><span class="dim">${s.stage === LAST ? L('سُلّمت في', 'Delivered') : L('الوصول المتوقع', 'Expected')}</span><h2>${date(s.eta)}</h2></div></div>
-${s.paid ? '' : `<p class="due"><span>${L('نقدًا', 'In cash')}<br><small>${cashNote(s)}</small></span><b>${lyd(s.price)}</b></p>`}<button class="btn alt" data-act="share">${icon('share')}${L('انسخ رقم التتبع', 'Copy tracking number')}</button>
+${payBox(s)}<button class="btn alt" data-act="share">${icon('share')}${L('انسخ رقم التتبع', 'Copy tracking number')}</button>
 ${s.issue ? `<p class="warn">${icon('bell')}<span>${L('حاول المندوب التسليم ولم ينجح: ', 'The courier tried to deliver: ')}${T(ISSUES[s.issue])}. ${L('سيعيد المحاولة.', 'They will try again.')}</span></p>` : ''}${progress(s)}
 <h2 class="t">${L('تفاصيل الشحنة', 'Details')}</h2><dl class="facts">${[[L('المسار', 'Route'), route(s)], [L('الوزن', 'Weight'), L(`${n(s.kg)} كجم`, `${n(s.kg)} kg`)], [L('أطول ضلع', 'Longest side'), L(`${n(s.side)} سم`, `${n(s.side)} cm`)], [L('المستلم', 'Recipient'), esc(T(s.to_name))], [L('الاستلام من المرسل', 'Collection'), s.pickup ? L('مندوب من الباب', 'Courier pickup') : L('تسليم في المكتب', 'Office drop-off')], [L('التسليم', 'Delivery'), s.door ? L('إلى الباب', 'To the door') : L('استلام من المكتب', 'Office pick-up')], [L('التكلفة', 'Cost'), `${lyd(s.price)} ${s.paid ? L('مدفوعة', 'paid') : L('غير مدفوعة', 'unpaid')}`]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div>`;
   },
@@ -126,8 +138,8 @@ function wizard(step, calc) {
   const price = `<section class="price" id="price">${priceBox()}</section>`;
   const body = [
     () => `<label class="f">${L('من', 'From')}<select id="d-from" data-pick="from">${Object.keys(CITIES).map(k => `<option value="${k}" ${d.from === k ? 'selected' : ''}>${city(k)}</option>`).join('')}</select></label><label class="f">${L('إلى', 'To')}<select id="d-to" data-pick="to">${AREAS.map(a => `<optgroup label="${T(a.n)}">${a.tiers.flatMap(t => t[1]).map(t => opt(t[0])).join('')}</optgroup>`).join('')}</select></label>`,
-    () => `<h2 class="t" style="margin-top:0">${L('ماذا تشحن؟', 'What are you shipping?')}</h2><div class="chips" style="margin-bottom:20px">${Object.entries(CARGO).map(([k, t]) => `<button type="button" class="${d.cargo === k ? 'on' : ''}" aria-pressed="${d.cargo === k}" data-set="d.cargo:${k}">${T(t)}</button>`).join('')}</div><div class="tri">${numField('l', L('الطول (سم)', 'Length (cm)'))}${numField('w', L('العرض (سم)', 'Width (cm)'))}${numField('h', L('الارتفاع (سم)', 'Height (cm)'))}</div>${numField('kg', L('الوزن (كجم)', 'Weight (kg)'))}<p class="dim" style="margin:-4px 0 16px">${limits()}</p>${field('name', L('اسم المستلم', 'Recipient name'), 'autocomplete="off"')}${field('phone', L('هاتف المستلم', 'Recipient phone'), 'type="tel" dir="ltr" autocomplete="off" placeholder="09X XXX XXXX"')}${toggle('pickup', L('استلام من عندك', 'Collect from your door'), L('يأتي المندوب إليك بدلًا من ذهابك إلى المكتب', 'A courier comes to you, no office visit'))}${d.pickup ? field('paddr', L('عنوان الاستلام', 'Pickup address'), 'autocomplete="off"') : ''}${toggle('door', L('توصيل إلى الباب', 'Deliver to the door'), L(`وإلا يستلم من مكتب ${city(hub(d.to))}`, `Otherwise they collect it from the ${city(hub(d.to))} office`))}${d.door ? field('addr', L('عنوان المستلم', 'Recipient address'), 'autocomplete="off"') : ''}<h2 class="t">${L('من يدفع نقدًا؟', 'Who pays the cash?')}</h2><div class="pick">${[['to', L('المستلم', 'Recipient'), L('عند التسليم', 'On delivery')], ['from', L('المرسل', 'Sender'), L('عند تسليم الطرد لنا', 'When we take the parcel')]].map(([k, t, x]) => `<button type="button" class="${d.payer === k ? 'on' : ''}" aria-pressed="${d.payer === k}" data-set="d.payer:${k}">${t}<small>${x}</small></button>`).join('')}</div>`,
-    () => `<dl class="facts">${[[L('المسار', 'Route'), route(d)], [L('البضاعة', 'Goods'), T(CARGO[d.cargo])], [L('الوزن والمقاس', 'Weight and size'), L(`${n(d.kg)} كجم، ${n(`${d.l} × ${d.w} × ${d.h}`)} سم`, `${n(d.kg)} kg, ${n(`${d.l} × ${d.w} × ${d.h}`)} cm`)], [L('المستلم', 'Recipient'), esc(d.name)], [L('الهاتف', 'Phone'), n(d.phone)], [L('الاستلام من المرسل', 'Collection'), d.pickup ? esc(d.paddr) : L('تسليم في المكتب', 'Office drop-off')], [L('التسليم', 'Delivery'), d.door ? esc(d.addr) : L('استلام من المكتب', 'Office pick-up')], [L('الدفع', 'Payment'), cashNote(d)]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`,
+    () => `<h2 class="t" style="margin-top:0">${L('ماذا تشحن؟', 'What are you shipping?')}</h2><div class="chips" style="margin-bottom:20px">${Object.entries(CARGO).map(([k, t]) => `<button type="button" class="${d.cargo === k ? 'on' : ''}" aria-pressed="${d.cargo === k}" data-set="d.cargo:${k}">${T(t)}</button>`).join('')}</div><div class="tri">${numField('l', L('الطول (سم)', 'Length (cm)'))}${numField('w', L('العرض (سم)', 'Width (cm)'))}${numField('h', L('الارتفاع (سم)', 'Height (cm)'))}</div>${numField('kg', L('الوزن (كجم)', 'Weight (kg)'))}<p class="dim" style="margin:-4px 0 16px">${limits()}</p>${field('name', L('اسم المستلم', 'Recipient name'), 'autocomplete="off"')}${field('phone', L('هاتف المستلم', 'Recipient phone'), 'type="tel" dir="ltr" autocomplete="off" placeholder="09X XXX XXXX"')}${toggle('pickup', L('استلام من عندك', 'Collect from your door'), L('يأتي المندوب إليك بدلًا من ذهابك إلى المكتب', 'A courier comes to you, no office visit'))}${d.pickup ? field('paddr', L('عنوان الاستلام', 'Pickup address'), 'autocomplete="off"') : ''}${toggle('door', L('توصيل إلى الباب', 'Deliver to the door'), L(`وإلا يستلم من مكتب ${city(hub(d.to))}`, `Otherwise they collect it from the ${city(hub(d.to))} office`))}${d.door ? field('addr', L('عنوان المستلم', 'Recipient address'), 'autocomplete="off"') : ''}${toggle('cod', L('تحصيل ثمن المنتج', 'Collect the product price'), L('يدفعه المستلم نقدًا عند التسليم، ثم تستلمه منا', 'The recipient pays it in cash on delivery, then we pass it to you'))}${d.cod ? field('goods', L('ثمن المنتج (دينار)', 'Product price (dinars)'), 'type="number" inputmode="decimal" min="0" dir="ltr"') : ''}<h2 class="t">${L('من يدفع سعر التوصيل؟', 'Who pays for delivery?')}</h2><div class="pick">${[['to', L('المستلم', 'Recipient'), L('عند التسليم', 'On delivery')], ['from', L('المرسل', 'Sender'), L('عند تسليم الطرد لنا', 'When we take the parcel')]].map(([k, t, x]) => `<button type="button" class="${d.payer === k ? 'on' : ''}" aria-pressed="${d.payer === k}" data-set="d.payer:${k}">${t}<small>${x}</small></button>`).join('')}</div>`,
+    () => `<dl class="facts">${[[L('المسار', 'Route'), route(d)], [L('البضاعة', 'Goods'), T(CARGO[d.cargo])], [L('الوزن والمقاس', 'Weight and size'), L(`${n(d.kg)} كجم، ${n(`${d.l} × ${d.w} × ${d.h}`)} سم`, `${n(d.kg)} kg, ${n(`${d.l} × ${d.w} × ${d.h}`)} cm`)], [L('المستلم', 'Recipient'), esc(d.name)], [L('الهاتف', 'Phone'), n(d.phone)], [L('الاستلام من المرسل', 'Collection'), d.pickup ? esc(d.paddr) : L('تسليم في المكتب', 'Office drop-off')], [L('التسليم', 'Delivery'), d.door ? esc(d.addr) : L('استلام من المكتب', 'Office pick-up')], ...(d.cod ? [[L('ثمن المنتج', 'Product price'), lyd(d.goods)]] : []), [L('سعر التوصيل', 'Delivery price'), cashNote(d)]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`,
   ][step]();
   return `${bar(calc ? L('احسب السعر', 'Get a price') : [L('من وإلى', 'From and to'), L('البضاعة والمستلم', 'Goods and recipient'), L('مراجعة وتأكيد', 'Review and confirm')][step])}${calc ? '' : `<div class="steps" aria-label="${step + 1}/3">${[0, 1, 2].map(i => `<i class="${i <= step ? 'on' : ''}"></i>`).join('')}</div>`}<form class="sheet" data-form="wizard" novalidate style="padding-top:18px">${body}${price}${S.err ? `<p class="err" role="alert">${S.err}</p>` : ''}<button class="btn">${calc ? L('احجز هذه الشحنة', 'Book this shipment') : step < 2 ? L('متابعة', 'Continue') : L('تأكيد الحجز', 'Confirm booking')}</button>${step ? '' : `<p class="note">${L('مدة التوصيل تقديرية.', 'Delivery time is an estimate.')}</p>`}</form>`;
 }
@@ -168,6 +180,7 @@ const ACT = {
     [S.at, S.id] = S.trail.pop() || [TABS[S.role][0][1], null]; render(true);
   },
   lang() { S.lang = L('en', 'ar'); S.err = ''; render(); },
+  cod() { S.d.cod = !S.d.cod; render(); },
   door() { S.d.door = !S.d.door; render(); },
   // From the home screen this starts a new shipment with pickup already on.
   pickup() { if (S.at === 'home') { S.d.pickup = true; return go('ship'); } S.d.pickup = !S.d.pickup; render(); },
@@ -182,13 +195,13 @@ const FORM = {
   },
   wizard() {
     const d = S.d, q = cost(d), step = S.at === 'quote' ? 0 : S.step;
-    S.err = step === 1 && refuse(d.kg, d.l, d.w, d.h) ? refuse(d.kg, d.l, d.w, d.h) : step === 1 && !d.name.trim() ? L('أدخل اسم المستلم.', 'Enter the recipient name.') : step === 1 && d.phone.replace(/\D/g, '').length < 9 ? L('أدخل رقم هاتف صحيحًا.', 'Enter a valid phone number.') : step === 1 && d.pickup && !d.paddr.trim() ? L('أدخل عنوان الاستلام.', 'Enter the pickup address.') : step === 1 && d.door && !d.addr.trim() ? L('أدخل عنوان المستلم.', 'Enter the recipient address.') : '';
+    S.err = step === 1 && refuse(d.kg, d.l, d.w, d.h) ? refuse(d.kg, d.l, d.w, d.h) : step === 1 && !d.name.trim() ? L('أدخل اسم المستلم.', 'Enter the recipient name.') : step === 1 && d.phone.replace(/\D/g, '').length < 9 ? L('أدخل رقم هاتف صحيحًا.', 'Enter a valid phone number.') : step === 1 && d.pickup && !d.paddr.trim() ? L('أدخل عنوان الاستلام.', 'Enter the pickup address.') : step === 1 && d.door && !d.addr.trim() ? L('أدخل عنوان المستلم.', 'Enter the recipient address.') : step === 1 && d.cod && !(+d.goods > 0) ? L('أدخل ثمن المنتج.', 'Enter the product price.') : '';
     if (S.err) return render();
     if (S.at === 'quote') { go('ship'); S.step = 1; return render(true); }
     if (step < 2) { S.step++; return render(true); }
     const id = 'OYA-' + (Math.max(...S.list.map(s => +s.id.slice(4))) + 7);
     S.booked++;
-    S.list.unshift({ id, me: true, by: ['محمد سالم', 'Mohamed Salem'], tel: d.phone, paddr: [d.paddr, d.paddr], addr: [d.addr, d.addr], from: d.from, to: d.to, cargo: d.cargo, title: CARGO[d.cargo], kg: +d.kg, side: Math.max(d.l, d.w, d.h), stage: 0, p: 0, days: [0], eta: q.hi, price: q.total, payer: d.payer, paid: false, door: d.door, pickup: d.pickup, to_name: [d.name, d.name] });
+    S.list.unshift({ id, me: true, by: ['محمد سالم', 'Mohamed Salem'], tel: d.phone, paddr: [d.paddr, d.paddr], addr: [d.addr, d.addr], from: d.from, to: d.to, cargo: d.cargo, title: CARGO[d.cargo], kg: +d.kg, side: Math.max(d.l, d.w, d.h), stage: 0, p: 0, days: [0], eta: q.hi, price: q.total, payer: d.payer, goods: d.cod ? +d.goods : 0, paid: false, door: d.door, pickup: d.pickup, to_name: [d.name, d.name] });
     S.d = draft(); S.step = 0; S.filter = 'active'; S.trail = [];
     go('booked', id); S.trail = [];
   },
@@ -196,8 +209,9 @@ const FORM = {
 
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  const { go: g, open, act, set, town, role, stop, parcel } = b.dataset;
+  const { go: g, open, act, set, town, give, role, stop, parcel } = b.dataset;
   if (role) setRole(role); else if (stop) openStaff('stop', stop); else if (parcel) openStaff('parcel', parcel);
+  else if (give) giveSender(give);
   else if (g) go(g); else if (open) go('detail', open); else if (act) ACT[act](); else if (town) { S.d.to = town; S.d.from = 'tripoli'; go('quote'); }
   else if (set) { const [k, v] = set.split(':'); k.startsWith('d.') ? S.d[k.slice(2)] = v : S[k] = v;
     if (k === 'issue') { byId(S.id).issue = v; S.at = 'stops'; S.trail = []; toast(L('سُجّلت المحاولة', 'Attempt recorded')); }
@@ -207,7 +221,7 @@ document.addEventListener('click', e => {
 document.addEventListener('submit', e => { e.preventDefault(); FORM[e.target.dataset.form](); });
 document.addEventListener('input', e => {
   const t = e.target;
-  if (t.dataset.d) { S.d[t.dataset.d] = t.value; }
+  if (t.dataset.d) { S.d[t.dataset.d] = t.value; if (t.dataset.d === 'goods') $('#price').innerHTML = priceBox(); }
   if (t.id === 'track-code') S.q = t.value;
   if (t.id === 'weigh' || t.id === 'side') { S[t.id] = t.value; const why = refuse($('#weigh').value, $('#side').value); $('#refused').innerHTML = why; }
   if (t.id === 'find') { S.find = t.value; $('#areas').innerHTML = areas(); }

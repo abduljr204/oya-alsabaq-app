@@ -12,6 +12,7 @@ Open `index.html` in a browser. There is nothing to install or build.
 | New shipment | Three steps, live price, tracking number | Darb Assabil |
 | Courier pickup | Collect from the sender's door | Confirmed by the company |
 | Payment | Cash only, from the sender or the recipient | Cash only is confirmed; who pays is assumed |
+| Product money | The sender can have the product price collected on delivery; the office passes it on | Confirmed as an option; how the sender gets the money is assumed |
 | Offices | List of offices | Darb Assabil |
 | Prices | One price per delivery area, searchable by town | The company's price leaflet |
 

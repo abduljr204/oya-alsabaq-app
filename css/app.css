@@ -123,3 +123,4 @@ a.btn{text-decoration:none}
 .unit>span{font-size:14px}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;margin-top:18px}
 .err:empty{display:none}
+.mini{flex:none;min-height:44px;padding:8px 14px;border-radius:13px;background:var(--fill);color:#fff;font-weight:600;font-size:14px}
