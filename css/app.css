@@ -51,7 +51,7 @@ button,input,select{font:inherit;color:inherit}button{background:none;border:0;p
 .row{display:flex;gap:13px;align-items:center;width:100%;padding:13px 0;min-height:64px}
 .row>.i{width:46px;height:46px;padding:11px;border-radius:14px;background:var(--card);color:var(--blue)}
 .row>span{flex:1}.row b{display:block;font-weight:600;line-height:1.4}.row .end{flex:none}
-.st{font-size:13px;font-weight:600;color:var(--ort)}.st.done{color:var(--ok)}
+.st{font-size:13px;font-weight:600;color:var(--ort)}.st.done{padding:0;color:var(--ok)}
 
 .bar{display:flex;align-items:center;gap:10px;padding:12px 14px;position:sticky;top:0;background:var(--bg);z-index:2;border-bottom:1px solid var(--line)}
 .bar h1{font-size:19px;line-height:1.3;flex:1}.bar button{width:44px;height:44px;display:grid;place-items:center;border-radius:13px;background:var(--card)}
@@ -124,3 +124,5 @@ a.btn{text-decoration:none}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;margin-top:18px}
 .err:empty{display:none}
 .mini{flex:none;min-height:44px;padding:8px 14px;border-radius:13px;background:var(--fill);color:#fff;font-weight:600;font-size:14px}
+.pin{display:block;width:100%;border-radius:18px;background:var(--sea)}.pin[data-pin]{cursor:crosshair}.pin .bl{fill:var(--land)}.pin .gr{fill:light-dark(#b9d9bd,#2f5f4b)}.pin .pn{fill:var(--or);stroke:#fff;stroke-width:2}
+.queues button:last-child:nth-child(odd){grid-column:1/-1}

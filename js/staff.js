@@ -26,7 +26,8 @@ const ROLES = {
     ['store', 'network', ['المكاتب', 'Offices'], ['ما ينتظر في كل مكتب', 'What is waiting in each office']],
     ['calc', 'rates', ['غيّر الأسعار', 'Change prices'], ['يراها العميل فورًا', 'Customers see them at once']]] },
 };
-const ISSUES = { away: ['المستلم لا يرد', 'No answer'], address: ['العنوان غير صحيح', 'Wrong address'], later: ['طلب المستلم التأجيل', 'Asked for another day'] };
+const ISSUES = { away: ['المستلم لا يرد', 'No answer'], address: ['العنوان غير صحيح', 'Wrong address'], later: ['طلب المستلم التأجيل', 'Asked for another day'], refused: ['رفض المستلم الطرد', 'Recipient refused it'] };
+const CLAIMS = { damaged: ['وصل الطرد تالفًا', 'The parcel is damaged'], missing: ['قطعة ناقصة', 'Something is missing'], never: ['لم يصلني الطرد', 'I never received it'] };
 
 // Each step moves a shipment to stage `to`. `pays` is who hands over cash at that step.
 const STEPS = {
@@ -36,33 +37,40 @@ const STEPS = {
   dispatch: { n: ['للإرسال', 'To send out'], btn: ['حمّلها على الشاحنة', 'Load on the truck'], to: 2 },
   arrive:   { n: ['قادمة إلى المكتب', 'On the way here'], btn: ['وصلت إلى المكتب', 'Arrived at the office'], to: 4 },
   handover: { n: ['للتسليم في المكتب', 'To hand over'], btn: ['سلّمها للمستلم', 'Hand to recipient'], to: LAST, pays: 'to' },
+  back:     { n: ['المرتجعات', 'Returns'], pays: 'from' },
 };
 function stepOf(s, role = S.role) {
   const b = S.office, out = s.from === b, here = hub(s.to) === b;
-  if (role === 'courier') return s.stage === 0 && s.pickup && out ? 'collect' : s.stage === 4 && s.door && s.out && here ? 'deliver' : null;
+  if (role === 'courier') return s.back ? null : s.stage === 0 && s.pickup && out ? 'collect' : s.stage === 4 && s.door && s.out && here ? 'deliver' : null;
   if (role !== 'office') return null;
+  if (s.back) return s.back < 3 && out ? 'back' : null;
   if (s.stage === 0) return out && !s.pickup ? 'receive' : null;
   if (s.stage === 1) return out ? 'dispatch' : null;
   if (s.stage === 2 || s.stage === 3) return here ? 'arrive' : null;
   return s.stage === 4 && here && !s.door ? 'handover' : null;
 }
+// Whether parcel s is sitting in office k now.
+const holds = (s, k) => s.back ? s.back === 2 && s.from === k : s.stage < 2 ? s.from === k : s.stage > 2 && s.stage < LAST && hub(s.to) === k;
 const queue = k => S.list.filter(s => stepOf(s) === k);
 // A parcel waiting in the office for its owner is not late.
 // Parcels the courier still has to collect from the office for door delivery.
-const waiting = () => S.list.filter(s => s.stage === 4 && s.door && !s.out && hub(s.to) === S.office);
-const owes = (s, k) => !s.paid && STEPS[k].pays === s.payer;
+const waiting = () => S.list.filter(s => s.stage === 4 && !s.back && s.door && !s.out && hub(s.to) === S.office);
+const owes = (s, k) => k === 'back' ? s.back === 2 && !s.paid : !s.paid && STEPS[k].pays === s.payer;
 // Cash to take at step k: the fee if it is due now, and the product price at the last step.
 const fee = (s, k) => owes(s, k) ? s.price : 0;
 const goods = (s, k) => STEPS[k].pays === 'to' ? goodsDue(s) : 0;
+// The product price for some of the items, when partial delivery is allowed.
+const share = (s, items) => Math.round(s.goods * items / s.items);
 const take = (s, k) => fee(s, k) + goods(s, k);
-const late = s => s.eta < 0 && (s.stage < 4 || s.stage === 4 && s.door);
+const late = s => !s.back && s.eta < 0 && (s.stage < 4 || s.stage === 4 && s.door);
 const kg = v => L(`${n(v)} كجم`, `${n(v)} kg`);
 const cm = v => L(`${n(v)} سم`, `${n(v)} cm`);
 const sum = a => a.reduce((t, x) => t + x.a, 0);
 const purse = () => S.cash.filter(c => c.who === 'courier' && !c.in && c.city === S.office);
 const till = (b = S.office) => S.cash.filter(c => c.city === b && (c.who === 'office' || c.in) && !c.returned);
-// Product money in an office, waiting for the senders who shipped from office b (or any).
-const owed = b => S.cash.filter(c => c.goods && (c.who === 'office' || c.in) && !c.returned && (!b || byId(c.id).from === b));
+// Product money owed to the senders who shipped from office b (or any), from delivery on.
+const owed = b => S.cash.filter(c => c.goods && !c.returned && (!b || byId(c.id).from === b));
+const fragile = s => s.fragile ? `<p class="warn">${icon('box')}<span>${L('قابل للكسر، احمله بعناية.', 'Fragile, handle with care.')}</span></p>` : '';
 const parts = a => split(sum(a.filter(c => !c.goods)), sum(a.filter(c => c.goods)));
 
 const head = (h, sub, more = '') => `<section class="staff"><div class="top"><img src="assets/logo-white.svg" alt="${L('أويا السبق', 'Oya Al Sabaq')}"><button data-act="lang">${L('EN', 'AR')}</button></div><h1>${h}</h1><p>${sub}</p>${more}</section>`;
@@ -86,10 +94,10 @@ ${load.length ? `<h2 class="t">${L('استلم من المكتب', 'Collect from
     if (!k) return V.stops();
     const got = k === 'collect';
     return `${bar(got ? L('استلام من المرسل', 'Pick up from sender') : L('تسليم للمستلم', 'Deliver to recipient'))}<div class="sheet"><div class="hd"><div><h2>${esc(T(got ? s.by : s.to_name))}</h2><span>${esc(T(got ? s.paddr : s.addr))}${L('،', ',')} ${city(got ? s.from : s.to)}</span></div></div>
-${got ? `<p class="dim" style="margin-top:14px">${limits()}</p>` : `<a class="btn alt" href="tel:${esc(s.tel)}">${icon('phone')}${n(s.tel)}</a>`}${due(s, k)}${s.issue ? `<p class="warn">${icon('bell')}<span>${L('آخر محاولة: ', 'Last attempt: ')}${T(ISSUES[s.issue])}</span></p>` : ''}
+${got ? `<p class="dim" style="margin-top:14px">${limits()}</p>` : `<a class="btn alt" href="tel:${esc(s.tel)}">${icon('phone')}${n(s.tel)}</a>`}${due(s, k)}${s.issue ? `<p class="warn">${icon('bell')}<span>${L('آخر محاولة: ', 'Last attempt: ')}${T(ISSUES[s.issue])}. ${triesLeft(s)}</span></p>` : ''}${fragile(s)}${!got && s.pin ? `<h2 class="t">${L('حدد المستلم مكانه', 'The recipient marked the spot')}</h2>${pinMap(s)}` : ''}
 <dl class="facts" style="margin-top:20px">${[[L('الشحنة', 'Shipment'), n(s.id)], [L('البضاعة', 'Goods'), title(s)], [L('الوزن', 'Weight'), kg(s.kg)], [L('أطول ضلع', 'Longest side'), cm(s.side)]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>
 <button class="btn" data-act="step">${icon('check')}${take(s, k) ? got ? L('استلمت الطرد والمبلغ', 'Parcel and cash collected') : L('استلمت المبلغ وسلّمت الطرد', 'Cash taken, parcel delivered') : T(STEPS[k].btn)}</button>
-${got ? '' : S.failing ? `<h2 class="t">${L('ما السبب؟', 'What happened?')}</h2><div class="chips">${Object.entries(ISSUES).map(([i, t]) => `<button data-set="issue:${i}">${T(t)}</button>`).join('')}</div>` : `<button class="btn alt" data-act="fail">${L('لم أتمكن من التسليم', 'Could not deliver')}</button>`}</div>`;
+${!got && s.part ? `<h2 class="t">${L('يريد بعض القطع فقط؟', 'Only wants some items?')}</h2><div class="chips">${Array.from({ length: s.items - 1 }, (_, i) => `<button data-set="keep:${i + 1}">${L(`${n(i + 1)} من ${n(s.items)}`, `${n(i + 1)} of ${n(s.items)}`)}: ${lyd(share(s, i + 1) + fee(s, k))}</button>`).join('')}</div>` : ''}${got ? '' : `<p class="note">${L('تأكد أن المستلم هو صاحب رقم الهاتف.', 'Check that the recipient owns the phone number.')}</p>`}${got ? '' : S.failing ? `<h2 class="t">${L('ما السبب؟', 'What happened?')}</h2><div class="chips">${Object.entries(ISSUES).map(([i, t]) => `<button data-set="issue:${i}">${T(t)}</button>`).join('')}</div>` : `<button class="btn alt" data-act="fail">${L('لم أتمكن من التسليم', 'Could not deliver')}</button>`}</div>`;
   },
   finished: () => `<div class="page"><h1>${L('المنجزة اليوم', 'Done today')}</h1><div class="sheet"><ul class="rows">${S.did.filter(x => x.city === S.office).map(x => { const s = byId(x.id); return `<li class="row">${icon('check')}<span><b>${esc(T(x.k === 'collect' ? s.by : s.to_name))}</b><span class="dim num">${esc(s.id)}</span></span><span class="st done">${T(STEPS[x.k].n)}</span></li>`; }).join('') || none(L('لم تنجز أي محطة بعد.', 'No stops done yet.'))}</ul></div></div>`,
   purse() {
@@ -98,19 +106,19 @@ ${got ? '' : S.failing ? `<h2 class="t">${L('ما السبب؟', 'What happened?
   },
   // Office
   desk() {
-    const Q = ['receive', 'dispatch', 'arrive', 'handover'], q = queue(S.queue);
+    const Q = ['receive', 'dispatch', 'arrive', 'handover', 'back'], q = queue(S.queue);
     return `${head(L(`مكتب ${city(S.office)}`, `${city(S.office)} office`), L('سارة، موظفة المكتب', 'Sara, office staff'), `<form class="track" data-form="find"><input id="track-code" aria-label="${L('رقم الشحنة', 'Shipment number')}" placeholder="${L('أدخل رقم الشحنة', 'Enter a shipment number')}" value="${esc(S.q)}" autocomplete="off"><button aria-label="${L('بحث', 'Search')}">${icon('search')}</button></form>${cities('office', L('المكتب', 'Office'))}`)}<div class="sheet"><div class="queues">${Q.map(k => `<button class="${S.queue === k ? 'on' : ''}" aria-pressed="${S.queue === k}" data-set="queue:${k}"><b>${n(queue(k).length)}</b>${T(STEPS[k].n)}</button>`).join('')}</div><h2 class="t">${T(STEPS[S.queue].n)}</h2><ul class="rows">${q.map(parcelRow).join('') || none(L('لا يوجد شيء هنا الآن.', 'Nothing here right now.'))}</ul></div>`;
   },
   parcel() {
-    const s = byId(S.id), k = stepOf(s), wait = S.role === 'office' && !k && s.stage < LAST;
-    return `${bar(title(s))}${routeMap(s)}<div class="sheet"><div class="hd"><div>${status(s)}<h2 class="num">${esc(s.id)}</h2></div><div class="end"><span class="dim">${s.stage === LAST ? L('سُلّمت في', 'Delivered') : L('الوصول المتوقع', 'Expected')}</span><h2>${date(s.eta)}</h2></div></div>
-${late(s) ? `<p class="warn">${icon('bell')}<span>${L('تجاوزت الموعد المتوقع.', 'Past its expected date.')}</span></p>` : ''}${s.issue ? `<p class="warn">${icon('bell')}<span>${L('تعذر التسليم: ', 'Delivery failed: ')}${T(ISSUES[s.issue])}</span></p>` : ''}
-${k === 'receive' ? `<div class="duo"><label class="f">${L('الوزن على الميزان (كجم)', 'Weight on the scale (kg)')}<input id="weigh" type="number" inputmode="decimal" min="0" dir="ltr" value="${esc(S.weigh === '' ? s.kg : S.weigh)}"></label><label class="f">${L('أطول ضلع (سم)', 'Longest side (cm)')}<input id="side" type="number" inputmode="decimal" min="0" dir="ltr" value="${esc(S.side === '' ? s.side : S.side)}"></label></div><p class="dim">${limits()}</p><p class="err" id="refused" role="alert">${S.weigh || S.side ? refuse(S.weigh || s.kg, S.side || s.side) : ''}</p>` : ''}${k ? due(s, k) : ''}${k === 'handover' ? `<p class="note">${L('اطلب هوية المستلم قبل التسليم.', "Check the recipient's ID first.")}</p>` : ''}
-${k ? `<button class="btn" data-act="step">${icon(k === 'dispatch' ? 'truck' : 'check')}${k === 'dispatch' && s.from === hub(s.to) ? L('جاهزة للتسليم', 'Ready for delivery') : take(s, k) ? k === 'receive' ? L('استلمت الطرد والمبلغ', 'Parcel and cash received') : L('استلمت المبلغ وسلّمت الطرد', 'Cash taken, parcel handed over') : T(STEPS[k].btn)}</button>` : ''}${wait ? `<p class="note">${s.stage === 0 && s.pickup && s.from === S.office ? L('بانتظار أن يستلمها المندوب.', 'Waiting for the courier to pick it up.') : s.stage === 4 && hub(s.to) === S.office ? s.out ? L('مع المندوب للتسليم إلى الباب.', 'With the courier for door delivery.') : L('بانتظار أن يستلمها المندوب من المكتب.', 'Waiting for the courier to collect it from the office.') : L('لا يوجد إجراء مطلوب من هذا المكتب الآن.', 'This office has nothing to do for it now.')}</p>` : ''}
+    const s = byId(S.id), k = stepOf(s), wait = S.role === 'office' && !k && s.stage < LAST && !s.back;
+    return `${bar(title(s))}${routeMap(s)}<div class="sheet"><div class="hd"><div>${status(s)}<h2 class="num">${esc(s.id)}</h2></div><div class="end" ${s.back && s.stage < LAST ? 'hidden' : ''}><span class="dim">${s.stage === LAST ? L('سُلّمت في', 'Delivered') : L('الوصول المتوقع', 'Expected')}</span><h2>${date(s.eta)}</h2></div></div>
+${late(s) ? `<p class="warn">${icon('bell')}<span>${L('تجاوزت الموعد المتوقع.', 'Past its expected date.')}</span></p>` : ''}${s.issue ? `<p class="warn">${icon('bell')}<span>${L('تعذر التسليم: ', 'Delivery failed: ')}${T(ISSUES[s.issue])}. ${s.back ? '' : triesLeft(s)}</span></p>` : ''}${s.claim ? `<p class="warn">${icon('bell')}<span>${L('بلاغ من العميل: ', 'Customer report: ')}${T(CLAIMS[s.claim])}</span></p>${s.settled ? '' : `<button class="btn" data-act="settle">${L('تم حل المشكلة', 'Problem solved')}</button>`}` : ''}
+${k === 'receive' ? `<div class="duo"><label class="f">${L('الوزن على الميزان (كجم)', 'Weight on the scale (kg)')}<input id="weigh" type="number" inputmode="decimal" min="0" dir="ltr" value="${esc(S.weigh === '' ? s.kg : S.weigh)}"></label><label class="f">${L('أطول ضلع (سم)', 'Longest side (cm)')}<input id="side" type="number" inputmode="decimal" min="0" dir="ltr" value="${esc(S.side === '' ? s.side : S.side)}"></label></div><p class="dim">${limits()}</p><p class="err" id="refused" role="alert">${S.weigh || S.side ? refuse(S.weigh || s.kg, S.side || s.side) : ''}</p>` : ''}${fragile(s)}${k && (k !== 'back' || s.back === 2) ? due(s, k) : ''}${k === 'handover' ? `<p class="note">${L('اطلب هوية المستلم قبل التسليم.', "Check the recipient's ID first.")}</p>` : ''}
+${k ? `<button class="btn" data-act="step">${icon(k === 'dispatch' ? 'truck' : 'check')}${k === 'dispatch' && s.from === hub(s.to) ? L('جاهزة للتسليم', 'Ready for delivery') : k === 'back' ? s.back === 1 ? L('وصلت إلى المكتب', 'Arrived at the office') : s.paid ? L('سلّمها للمرسل', 'Give back to sender') : L('استلمت المبلغ وأعدت الطرد', 'Fee taken, parcel given back') : take(s, k) ? k === 'receive' ? L('استلمت الطرد والمبلغ', 'Parcel and cash received') : L('استلمت المبلغ وسلّمت الطرد', 'Cash taken, parcel handed over') : T(STEPS[k].btn)}</button>` : ''}${wait ? `<p class="note">${s.stage === 0 && s.pickup && s.from === S.office ? L('بانتظار أن يستلمها المندوب.', 'Waiting for the courier to pick it up.') : s.stage === 4 && hub(s.to) === S.office ? s.out ? L('مع المندوب للتسليم إلى الباب.', 'With the courier for door delivery.') : L('بانتظار أن يستلمها المندوب من المكتب.', 'Waiting for the courier to collect it from the office.') : L('لا يوجد إجراء مطلوب من هذا المكتب الآن.', 'This office has nothing to do for it now.')}</p>` : ''}
 <h2 class="t">${L('التفاصيل', 'Details')}</h2><dl class="facts">${[[L('المرسل', 'Sender'), esc(T(s.by))], [L('المستلم', 'Recipient'), esc(T(s.to_name))], [L('المسار', 'Route'), route(s)], [L('الوزن', 'Weight'), kg(s.kg)], [L('أطول ضلع', 'Longest side'), cm(s.side)], ...(s.goods ? [[L('ثمن المنتج', 'Product price'), lyd(s.goods)]] : []), [L('سعر التوصيل', 'Delivery price'), `${lyd(s.price)} ${s.paid ? L('مدفوعة نقدًا', 'paid in cash') : L('غير مدفوعة', 'unpaid')}`]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${progress(s)}</div>`;
   },
   stock() {
-    const a = S.list.filter(s => s.stage < LAST), out = a.filter(s => s.from === S.office && s.stage < 2), inn = a.filter(s => hub(s.to) === S.office && s.stage > 1);
+    const a = S.list.filter(s => s.stage < LAST && !s.back), out = a.filter(s => s.from === S.office && s.stage < 2), inn = a.filter(s => hub(s.to) === S.office && s.stage > 1);
     return `<div class="page"><h1>${L(`شحنات مكتب ${city(S.office)}`, `${city(S.office)} parcels`)}</h1><div class="sheet"><h2 class="t">${L('الصادرة', 'Outgoing')}</h2><ul class="rows">${out.map(parcelRow).join('') || none(L('لا توجد شحنات صادرة.', 'No outgoing parcels.'))}</ul><h2 class="t">${L('الواردة', 'Incoming')}</h2><ul class="rows">${inn.map(parcelRow).join('') || none(L('لا توجد شحنات واردة.', 'No incoming parcels.'))}</ul></div></div>`;
   },
   till() {
@@ -120,7 +128,7 @@ ${k ? `<button class="btn" data-act="step">${icon(k === 'dispatch' ? 'truck' : '
   // Manager
   overview() {
     const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(S.born + (i - 6) * DAY), v = BY_WEEKDAY[d.getDay()]; return { d, v: i === 6 ? Math.round(v * .6) + S.booked : v }; });
-    const top = Math.max(...week.map(x => x.v)), live = S.list.filter(s => s.stage < LAST), bad = live.filter(s => late(s) || s.issue), today = week[6].v;
+    const top = Math.max(...week.map(x => x.v)), live = S.list.filter(s => s.stage < LAST && !s.back), bad = S.list.filter(s => late(s) || s.issue && !s.back || s.claim && !s.settled), today = week[6].v;
     const fig = [[L('شحنات اليوم', 'Booked today'), n(today)], [L('إيراد اليوم', 'Revenue today'), lyd((today - S.booked) * AVERAGE_PRICE + S.earned)], [L('في الطريق', 'On the road'), n(live.filter(s => s.stage === 2).length)], [L('متأخرة', 'Late'), n(live.filter(late).length)]];
     return `${head(L('كل المكاتب', 'All offices'), L('عبد الله، مدير الشركة', 'Abdullah, company manager'), `<div class="figs">${fig.map(([t, v]) => `<div><span>${t}</span><b>${v}</b></div>`).join('')}</div>`)}<div class="sheet">${sum(owed()) ? `<p class="due"><span>${L('أموال للمرسلين', 'Money for senders')}<br><small>${L('ثمن منتجات في المكاتب، ليست من الإيراد', 'Product money in the offices, not revenue')}</small></span><b>${lyd(sum(owed()))}</b></p>` : ''}
 <h2 class="t">${L('الشبكة الآن', 'The network now')}</h2>${networkMap(S.list)}<p class="key"><span><i></i>${L('طرود في المكتب', 'Parcels in an office')}</span><span><i class="o"></i>${L('شحنة في الطريق', 'Shipment on the road')}</span></p>
@@ -128,12 +136,12 @@ ${k ? `<button class="btn" data-act="step">${icon(k === 'dispatch' ? 'truck' : '
 <h2 class="t">${L('الحجوزات في آخر 7 أيام', 'Bookings in the last 7 days')}</h2><div class="bars">${week.map(x => `<div><b>${n(x.v)}</b><i style="height:${Math.round(x.v / top * 112)}px"></i>${x.d.toLocaleDateString(L('ar-LY', 'en-GB'), { weekday: 'short' })}</div>`).join('')}</div></div>`;
   },
   all() {
-    const f = { active: s => s.stage < LAST, late, unpaid, done: s => s.stage === LAST }, at = S.list.filter(s => !S.where || s.from === S.where || hub(s.to) === S.where), list = at.filter(f[S.all]);
-    return `<div class="page"><h1>${L('كل الشحنات', 'All shipments')}</h1><div class="sheet"><label class="f" style="margin:8px 0">${L('المكتب', 'Office')}<select id="where" data-state="where"><option value="">${L('كل المكاتب', 'All offices')}</option>${Object.keys(CITIES).map(k => `<option value="${k}" ${S.where === k ? 'selected' : ''}>${city(k)}</option>`).join('')}</select></label><div class="chips">${[['active', L('الحالية', 'Active')], ['late', L('متأخرة', 'Late')], ['unpaid', L('غير مدفوعة', 'Unpaid')], ['done', L('تم تسليمها', 'Delivered')]].map(([k, t]) => `<button class="${S.all === k ? 'on' : ''}" aria-pressed="${S.all === k}" data-set="all:${k}">${t} ${n(at.filter(f[k]).length)}</button>`).join('')}</div><ul class="rows">${list.map(parcelRow).join('') || none(L('لا توجد شحنات هنا.', 'No shipments here.'))}</ul></div></div>`;
+    const f = { active: open, late, unpaid, done: s => s.stage === LAST, back: s => s.back > 0 }, at = S.list.filter(s => !S.where || s.from === S.where || hub(s.to) === S.where), list = at.filter(f[S.all]);
+    return `<div class="page"><h1>${L('كل الشحنات', 'All shipments')}</h1><div class="sheet"><label class="f" style="margin:8px 0">${L('المكتب', 'Office')}<select id="where" data-state="where"><option value="">${L('كل المكاتب', 'All offices')}</option>${Object.keys(CITIES).map(k => `<option value="${k}" ${S.where === k ? 'selected' : ''}>${city(k)}</option>`).join('')}</select></label><div class="chips">${[['active', L('الحالية', 'Active')], ['late', L('متأخرة', 'Late')], ['unpaid', L('غير مدفوعة', 'Unpaid')], ['done', L('تم تسليمها', 'Delivered')], ['back', L('مرتجعة أو ملغاة', 'Returned or cancelled')]].map(([k, t]) => `<button class="${S.all === k ? 'on' : ''}" aria-pressed="${S.all === k}" data-set="all:${k}">${t} ${n(at.filter(f[k]).length)}</button>`).join('')}</div><ul class="rows">${list.map(parcelRow).join('') || none(L('لا توجد شحنات هنا.', 'No shipments here.'))}</ul></div></div>`;
   },
   network() {
     return `<div class="page"><h1>${L('المكاتب', 'Offices')}</h1><div class="sheet"><ul class="rows">${Object.keys(CITIES).map(k => {
-      const inside = S.list.filter(s => s.stage < 2 ? s.from === k : s.stage > 2 && s.stage < LAST && hub(s.to) === k).length, coming = S.list.filter(s => s.stage === 2 && hub(s.to) === k).length;
+      const inside = S.list.filter(s => holds(s, k)).length, coming = S.list.filter(s => s.stage === 2 && hub(s.to) === k).length;
       return `<li><button class="row" data-set="where:${k}">${icon('store')}<span><b>${city(k)}</b><span class="dim">${L(`في المكتب ${n(inside)}، قادمة ${n(coming)}`, `${n(inside)} in office, ${n(coming)} on the way`)}</span></span><span class="end"><b>${lyd(sum(till(k)))}</b><span class="dim">${L('نقد اليوم', 'Cash today')}</span></span></button></li>`;
     }).join('')}</ul></div></div>`;
   },
@@ -143,15 +151,17 @@ ${k ? `<button class="btn" data-act="step">${icon(k === 'dispatch' ? 'truck' : '
 });
 
 Object.assign(ACT, {
-  step() {
+  step(keep) {
     const s = byId(S.id), k = stepOf(s); if (!k) return;
+    if (k === 'back') return backStep(s);
+    if (keep) { s.goods = share(s, keep); s.back = s.from === hub(s.to) ? 2 : 1; }
     const to = k === 'dispatch' && s.from === hub(s.to) ? 4 : STEPS[k].to;
     if (k === 'receive') {
       const why = refuse($('#weigh').value, $('#side').value);
       if (why) return toast(why);
       s.kg = +$('#weigh').value; s.side = +$('#side').value;
     }
-    const g = goods(s, k), put = x => S.cash.unshift({ id: s.id, who: S.role, city: S.office, ...x });
+    const g = keep ? s.goods : goods(s, k), put = x => S.cash.unshift({ id: s.id, who: S.role, city: S.office, ...x });
     if (owes(s, k)) { s.paid = true; S.earned += s.price; put({ a: s.price }); }
     if (g) put({ a: g, goods: true });
     for (let i = s.stage + 1; i <= to; i++) s.days[i] = 0;
@@ -163,6 +173,7 @@ Object.assign(ACT, {
     toast(`${n(s.id)} ${T(STAGES[to])}`);
   },
   load() { waiting().forEach(s => { s.out = true; }); render(); toast(L('الطرود معك الآن', 'You have the parcels')); },
+  settle() { byId(S.id).settled = true; render(); toast(L('أُغلق البلاغ', 'Report closed')); },
   fail() { S.failing = true; render(); },
   handin() { purse().forEach(c => { c.in = true; }); render(); toast(L('سُلّم النقد إلى المكتب', 'Cash handed in')); },
 });
@@ -171,6 +182,18 @@ FORM.find = () => {
   if (!s) return toast(c ? L('لم نجد هذا الرقم.', 'Number not found.') : L('أدخل رقم الشحنة.', 'Enter a shipment number.'));
   S.q = ''; openStaff('parcel', s.id);
 };
+function home(t) { S.trail = []; S.at = TABS[S.role][0][1]; render(true); toast(t); }
+// A failed attempt. After the last one, or a refusal, the parcel goes back to the sender.
+function failed(why) {
+  const s = byId(S.id);
+  s.tries = (s.tries || 0) + 1; s.issue = why;
+  if (why === 'refused' || s.tries >= MAX_TRIES) s.back = s.from === hub(s.to) ? 2 : 1;
+  home(s.back ? L('أُلغيت وستعود إلى المرسل', 'Cancelled, going back to the sender') : L('سُجّلت المحاولة', 'Attempt recorded'));
+}
+function backStep(s) {
+  if (owes(s, 'back')) { s.paid = true; S.earned += s.price; S.cash.unshift({ id: s.id, who: 'office', city: S.office, a: s.price }); }
+  s.back++; S.queue = 'back'; home(`${n(s.id)} ${T(BACK[s.back - 1])}`);
+}
 function giveSender(id) {
   S.cash.find(c => c.id === id && c.goods).returned = true;
   render(); toast(L('استلم المرسل المبلغ', 'The sender has the money'));

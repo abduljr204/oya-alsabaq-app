@@ -16,6 +16,8 @@ Open `index.html` in a browser. There is nothing to install or build.
 | Offices | List of offices | Darb Assabil |
 | Prices | One price per delivery area, searchable by town | The company's price leaflet |
 
+The delivery rules follow Darb Assabil's public website (sabil.ly): 24 hours in one city, two to three days to others and up to four to far ones; three attempts, then the parcel goes back; returns collected within a week; partial delivery; a delivery pin; banned items; problem reports. Oya Al Sabaq still has to confirm them. Left out: the wallet (cash only for now), international shipping, storage for shops and the API.
+
 ## Four users
 
 The switch at the top (beside the phone on a computer) shows the app as each user. All four share the same shipments, so a step taken by one shows for the others. Add `#customer`, `#courier`, `#office` or `#manager` to the address to open one directly.
@@ -31,7 +33,7 @@ There are no accounts or permissions in the demo. The real app needs a sign-in f
 
 ## What is not real
 
-Delivery areas, prices and the parcel limits (40 cm a side, 5 kg) are real. Transit times, office locations, customers and shipments in `js/data.js` are samples. Between two towns outside Tripoli the demo charges the dearer town's price, which is assumed. There is no server or sign-in. Changes are kept only in the visitor's own browser.
+Delivery areas, prices and the parcel limits (40 cm a side, 5 kg) are real. Transit times and delivery rules are borrowed. Office locations, customers and shipments in `js/data.js` are samples. Between two towns outside Tripoli the demo charges the dearer town's price, which is assumed. There is no server or sign-in. Changes are kept only in the visitor's own browser.
 
 The logo was traced from a screenshot of the website. Replace `assets/logo-white.svg` and `assets/logo.svg` with the original files.
 

@@ -9,6 +9,7 @@ const ICONS = {
 };
 ICONS.scale = 'M12 4v16M7 20h10M4 8h16M4 8l-2 6h5zM20 8l-3 6h5z';
 ICONS.phone = 'M6 3h4l2 5-2.500 2a12 12 0 005 5l2-2.500 5 2v4c0 1-1 2-2 2C11 20 4 13 4 5c0-1 1-2 2-2z';
+ICONS.ban = 'M12 21a9 9 0 100-18 9 9 0 000 18zM5.700 5.700l12.600 12.600';
 ICONS.chart = 'M4 20h16M7 16v-5M12 16V6M17 16v-8';
 const icon = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 
@@ -62,7 +63,7 @@ function networkMap(list) {
   const at = p => [20 + (p[0] - 12.4) * 27.5, 34 + (33.1 - p[1]) * 27.5], C = Object.fromEntries(Object.keys(CITIES).map(k => [k, at(place(k))]));
   C.zawiya[0] -= 7; C.tripoli[0] += 5;
   const xy = k => C[k] || at(place(k));
-  const held = k => list.filter(s => s.stage < 2 ? s.from === k : s.stage > 2 && s.stage < LAST && hub(s.to) === k).length;
+  const held = k => list.filter(s => holds(s, k)).length;
   const lab = { tripoli: [0, -14], zawiya: [2, 24], misrata: [15, -4, 'start'], sirte: [0, 24], benghazi: [-14, 4, 'end'], bayda: [0, -14], tobruk: [0, 24], sabha: [15, 5, 'start'] };
   const truck = s => {
     const P = road(s.from, s.to).way.map(xy), len = P.slice(1).map((q, i) => Math.hypot(q[0] - P[i][0], q[1] - P[i][1]));
