@@ -50,7 +50,7 @@ const qr = id => `<svg class="qr" viewBox="-4 -4 29 29" role="img" aria-label="$
 const onDelivery = s => goodsDue(s) + (s.payer === 'to' && !s.paid ? s.price : 0);
 const label = s => `<article class="label"><header><img src="assets/logo.svg" alt="${L('أويا السبق', 'Oya Al Sabaq')}"><b>${city(s.from)}<br>${L('إلى', 'to')} ${city(s.to)}</b></header>
 <div class="code">${qr(s.id)}<strong class="num">${esc(s.id)}</strong></div>
-<p><small>${L('المستلم', 'Recipient')}</small><b>${esc(T(s.to_name))}</b>${n(s.tel)}<br>${s.door ? esc(T(s.addr)) : L(`يستلم من مكتب ${city(hub(s.to))}`, `Collects from the ${city(hub(s.to))} office`)}</p>
+<p><small>${L('المستلم', 'Recipient')}</small><b>${esc(T(s.to_name))}</b>${n(s.tel)}<br>${s.door ? esc(T(s.addr)) : L(`يستلم من مكتب ${officeName(hub(s.to))}`, `Collects from the ${officeName(hub(s.to))} office`)}</p>
 <p><small>${L('المرسل', 'Sender')}</small>${esc(T(s.by))}</p>
 <footer><span>${kg(s.kg)}</span><b>${onDelivery(s) ? L(`يُحصّل ${lyd(onDelivery(s))}`, `Collect ${lyd(onDelivery(s))}`) : L('لا يوجد مبلغ للتحصيل', 'Nothing to collect')}</b></footer>${s.fragile ? `<p class="frag">${L('قابل للكسر', 'FRAGILE')}</p>` : ''}</article>`;
 

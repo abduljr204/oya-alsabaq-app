@@ -63,13 +63,16 @@ function placeMarkers(root) {
     m.querySelector('.mk').setAttribute('transform', `translate(${q.x} ${q.y})`);
   }
 }
+// Shown together with the main Tripoli office on the map.
+const IN_TRIPOLI = ['andalus', 'tajoura'];
 // All of Libya: roads, offices with the parcels waiting in each, and trucks on the way.
 function networkMap(list) {
-  const at = p => [20 + (p[0] - 12.4) * 27.5, 34 + (33.1 - p[1]) * 27.5], C = Object.fromEntries(Object.keys(CITIES).map(k => [k, at(place(k))]));
-  C.zawiya[0] -= 7; C.tripoli[0] += 5;
+  const at = p => [20 + (p[0] - 12.4) * 27.5, 34 + (33.1 - p[1]) * 27.5], C = Object.fromEntries(Object.keys(CITIES).filter(k => !IN_TRIPOLI.includes(k)).map(k => [k, at(place(k))]));
+  // The western offices are too close together at this scale, so they are spread out a little.
+  Object.assign(C, { zuwara: [10, 35], sabratha: [23, 43], zawiya: [36, 48], tripoli: [53, 41] });
   const xy = k => C[k] || at(place(k));
-  const held = k => list.filter(s => holds(s, k)).length;
-  const lab = { tripoli: [0, -14], zawiya: [2, 24], misrata: [15, -4, 'start'], sirte: [0, 24], benghazi: [-14, 4, 'end'], bayda: [0, -14], tobruk: [0, 24], sabha: [15, 5, 'start'] };
+  const held = k => list.filter(s => holds(s, k) || k === 'tripoli' && IN_TRIPOLI.some(o => holds(s, o))).length;
+  const lab = { tripoli: [0, -14], zawiya: [0, 22], misrata: [15, -4, 'start'], sirte: [0, 24], benghazi: [-14, 4, 'end'], bayda: [0, -14], tobruk: [0, 24], sabha: [15, 5, 'start'], jufra: [10, 4, 'start'], ajdabiya: [-10, 5, 'end'], derna: [9, 1, 'start'], kufra: [0, -14] };
   const truck = s => {
     const P = road(s.from, s.to).way.map(xy), len = P.slice(1).map((q, i) => Math.hypot(q[0] - P[i][0], q[1] - P[i][1]));
     let left = s.p * len.reduce((a, b) => a + b, 0), i = 0;
@@ -77,5 +80,5 @@ function networkMap(list) {
     const t = left / (len[i] || 1), q = [0, 1].map(j => P[i][j] + (P[i + 1][j] - P[i][j]) * t);
     return `<circle class="tk" cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="5.500"><title>${esc(s.id)}: ${route(s)}</title></circle>`;
   };
-  return `<svg class="map net" viewBox="0 0 360 230" role="img" aria-label="${L('خريطة المكاتب والشحنات في الطريق', 'Map of offices and shipments on the road')}" preserveAspectRatio="xMidYMid slice"><path class="ld" transform="translate(${20 - 12.4 * 27.5} ${34 + 33.1 * 27.5}) scale(27.5)" d="${LAND}"/><path class="rd" d="${ROADS.map(([a, b]) => `M${xy(a)}L${xy(b)}`).join('')}"/>${list.filter(s => s.stage === 2).map(truck).join('')}${Object.keys(CITIES).map(k => { const [x, y] = C[k], [dx, dy, an] = lab[k], h = held(k); return `<circle class="bn" cx="${x}" cy="${y}" r="${h ? 9.5 : 4.5}"/>${h ? `<text class="ct" x="${x}" y="${y + 4}" text-anchor="middle">${h}</text>` : ''}<text direction="ltr" x="${x + dx}" y="${y + dy}" text-anchor="${an || 'middle'}">${city(k)}</text>`; }).join('')}</svg>`;
+  return `<svg class="map net" viewBox="0 0 360 296" role="img" aria-label="${L('خريطة المكاتب والشحنات في الطريق', 'Map of offices and shipments on the road')}" preserveAspectRatio="xMidYMid slice"><path class="ld" transform="translate(${20 - 12.4 * 27.5} ${34 + 33.1 * 27.5}) scale(27.5)" d="${LAND}"/><path class="rd" d="${ROADS.map(([a, b]) => `M${xy(a)}L${xy(b)}`).join('')}"/>${list.filter(s => s.stage === 2).map(truck).join('')}${Object.keys(C).map(k => { const [x, y] = C[k], [dx, dy, an] = lab[k] || [], h = held(k); return `<circle class="bn" cx="${x}" cy="${y}" r="${h ? 9.5 : 4.5}"><title>${city(k)}</title></circle>${h ? `<text class="ct" x="${x}" y="${y + 4}" text-anchor="middle">${h}</text>` : ''}${lab[k] ? `<text direction="ltr" x="${x + dx}" y="${y + dy}" text-anchor="${an || 'middle'}">${city(k)}</text>` : ''}`; }).join('')}</svg>`;
 }
