@@ -1,10 +1,14 @@
 const KEY = 'oya-demo-7', $ = q => document.querySelector(q), DAY = 864e5;
-const fresh = () => ({ lang: 'ar', at: 'home', id: null, trail: [], filter: 'active', step: 0, seen: false, role: 'customer', where: '', office: 'tripoli', queue: 'receive', all: 'active', did: [], cash: structuredClone(CASH), earned: 0, booked: 0, rate: { ...PRICES }, find: '', weigh: '', side: '', failing: false, list: structuredClone(SHIPMENTS).map(s => ({ ...s, payer: s.paid ? 'from' : 'to', paid: s.paid && s.stage > 0, price: cost(s, PRICES).total })), born: Date.now(), q: '', err: '', d: draft() });
+const fresh = () => ({ lang: 'ar', theme: '', at: 'home', id: null, trail: [], filter: 'active', step: 0, seen: false, role: 'customer', where: '', office: 'tripoli', queue: 'receive', all: 'active', did: [], cash: structuredClone(CASH), earned: 0, booked: 0, rate: { ...PRICES }, find: '', weigh: '', side: '', failing: false, list: structuredClone(SHIPMENTS).map(s => ({ ...s, payer: s.paid ? 'from' : 'to', paid: s.paid && s.stage > 0, price: cost(s, PRICES).total })), born: Date.now(), q: '', err: '', d: draft() });
 const draft = () => ({ from: 'tripoli', to: 'benghazi', cargo: 'parcel', kg: 2, l: 30, w: 20, h: 10, name: '', phone: '', pickup: false, paddr: '', door: true, addr: '', payer: 'to', cod: false, goods: '', part: false, items: 2, fragile: false });
 let S = fresh();
 try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && Date.now() - o.born < 7 * DAY) S = { ...S, ...o }; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 
+// Until someone picks a mode, the app follows the device.
+const isDark = () => (S.theme || document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+const themeName = () => isDark() ? L('الوضع الفاتح', 'Light mode') : L('الوضع الداكن', 'Dark mode');
+const themeButton = () => `<button data-act="theme" aria-label="${themeName()}" title="${themeName()}">${icon(isDark() ? 'sun' : 'moon')}</button>`;
 const L = (ar, en) => S.lang === 'ar' ? ar : en;
 const T = p => L(...p);
 const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -114,7 +118,7 @@ function areas() {
 const V = {
   home() {
     const live = mine().find(s => s.stage > 1 && s.stage < LAST && !s.back) || mine()[0];
-    return `<section class="hero">${roadScene()}<div class="top"><img src="assets/logo-white.svg" alt="${L('أويا السبق', 'Oya Al Sabaq')}"><button data-act="lang">${L('EN', 'AR')}</button><button class="${S.seen ? '' : 'dot'}" data-go="alerts" aria-label="${L('الإشعارات', 'Notifications')}">${icon('bell')}</button></div>
+    return `<section class="hero">${roadScene()}<div class="top"><img src="assets/logo-white.svg" alt="${L('أويا السبق', 'Oya Al Sabaq')}">${themeButton()}<button data-act="lang">${L('EN', 'AR')}</button><button class="${S.seen ? '' : 'dot'}" data-go="alerts" aria-label="${L('الإشعارات', 'Notifications')}">${icon('bell')}</button></div>
 <h1>${L('أهلًا محمد، أين شحنتك؟', 'Hi Mohamed, where is your shipment?')}</h1><form class="track" data-form="track"><input id="track-code" aria-label="${L('رقم الشحنة', 'Shipment number')}" placeholder="${L('أدخل رقم الشحنة', 'Enter a shipment number')}" value="${esc(S.q)}" autocomplete="off"><button aria-label="${L('تتبع', 'Track')}">${icon('search')}</button></form></section>
 <div class="quick">${[['calc', 'data-go="quote"', L('احسب السعر', 'Get a price')], ['truck', 'data-act="pickup"', L('اطلب مندوبًا', 'Book a pickup')], ['store', 'data-go="offices"', L('المكاتب', 'Offices')]].map(([i, g, t]) => `<button ${g}>${icon(i)}${t}</button>`).join('')}</div>
 <div class="sheet"><div class="hd"><h2>${L('في الطريق إليك', 'On its way to you')}</h2></div><button class="live" data-open="${esc(live.id)}">${routeMap(live)}<span class="b"><b>${title(live)}</b><span class="end">${status(live)}</span><span class="dim">${route(live)}</span><span class="dim end">${L('الوصول', 'Arrives')} ${date(live.eta)}</span></span></button>
@@ -143,7 +147,7 @@ ${s.back === 2 ? `<p class="warn">${icon('store')}<span>${L(`استلم المر
     return `<div class="page"><h1>${L('أسعار التوصيل', 'Delivery prices')}</h1><div class="sheet"><p class="dim">${L('من طرابلس إلى كل المناطق. الدفع نقدًا.', 'From Tripoli to every area. Cash only.')}</p><p class="dim">${limits()}</p><label class="f" style="margin:12px 0 0">${L('ابحث عن مدينة', 'Find a town')}<input id="find" value="${esc(S.find)}" autocomplete="off"></label><div id="areas">${areas()}</div></div></div>`;
   },
   account() {
-    return `<div class="page"><h1>${L('محمد سالم', 'Mohamed Salem')}</h1><div class="sheet"><p class="dim">${L('رقم العميل', 'Customer number')} ${n('OYA-2047')}</p><ul class="rows" style="margin-top:14px">${[['store', 'offices', L('المكاتب', 'Offices')], ['bell', 'alerts', L('الإشعارات', 'Notifications')], ['ban', 'banned', L('ممنوعات الشحن', 'Banned items')]].map(([i, g, t]) => `<li><button class="row" data-go="${g}">${icon(i)}<span><b>${t}</b></span></button></li>`).join('')}<li><button class="row" data-act="lang">${icon('globe')}<span><b>${L('English', 'العربية')}</b></span></button></li></ul>
+    return `<div class="page"><h1>${L('محمد سالم', 'Mohamed Salem')}</h1><div class="sheet"><p class="dim">${L('رقم العميل', 'Customer number')} ${n('OYA-2047')}</p><ul class="rows" style="margin-top:14px">${[['store', 'offices', L('المكاتب', 'Offices')], ['bell', 'alerts', L('الإشعارات', 'Notifications')], ['ban', 'banned', L('ممنوعات الشحن', 'Banned items')]].map(([i, g, t]) => `<li><button class="row" data-go="${g}">${icon(i)}<span><b>${t}</b></span></button></li>`).join('')}<li><button class="row" data-act="theme">${icon(isDark() ? 'sun' : 'moon')}<span><b>${themeName()}</b></span></button></li><li><button class="row" data-act="lang">${icon('globe')}<span><b>${L('English', 'العربية')}</b></span></button></li></ul>
 <button class="btn alt" data-act="reset">${L('إعادة ضبط النموذج', 'Reset the demo')}</button><p class="note">${L('هذا نموذج تجريبي. المكاتب والشحنات ومدة التوصيل أمثلة فقط، ولا يُرسل أي شيء.', 'This is a demo. Offices, shipments and delivery times are samples, and nothing is sent.')}</p></div></div>`;
   },
   offices: () => `${bar(L('المكاتب', 'Offices'))}<div class="sheet"><ul class="rows">${Object.keys(CITIES).map(k => `<li class="row">${icon('store')}<span><b>${city(k)}</b><span class="dim">${T(HOURS)}</span></span></li>`).join('')}</ul><p class="note">${L('مكاتب ومواعيد تجريبية.', 'Sample offices and hours.')}</p></div>`,
@@ -165,7 +169,7 @@ function wizard(step, calc) {
 
 function render(top) {
   const el = $('#screen'), y = el.scrollTop, r = document.documentElement;
-  r.lang = S.lang; r.dir = L('rtl', 'ltr');
+  r.lang = S.lang; r.dir = L('rtl', 'ltr'); r.style.colorScheme = S.theme;
   if (!V[S.at]) S.at = TABS[S.role][0][1];
   el.innerHTML = V[S.at]();
   placeMarkers(el);
@@ -198,6 +202,7 @@ const ACT = {
     if (S.at === 'ship' && S.step) { S.step--; return render(true); }
     [S.at, S.id] = S.trail.pop() || [TABS[S.role][0][1], null]; render(true);
   },
+  theme() { S.theme = isDark() ? 'light' : 'dark'; render(); },
   lang() { S.lang = L('en', 'ar'); S.err = ''; render(); },
   cod() { S.d.cod = !S.d.cod; render(); },
   part() { S.d.part = !S.d.part; render(); },
@@ -207,7 +212,7 @@ const ACT = {
   // From the home screen this starts a new shipment with pickup already on.
   pickup() { if (S.at === 'home') { S.d.pickup = true; return go('ship'); } S.d.pickup = !S.d.pickup; render(); },
   share() { copy(S.id); },
-  reset() { const lang = S.lang; S = { ...fresh(), lang, role: S.role }; render(true); },
+  reset() { const { lang, theme } = S; S = { ...fresh(), lang, theme, role: S.role }; render(true); },
 };
 const FORM = {
   track() {

@@ -73,7 +73,7 @@ const owed = b => S.cash.filter(c => c.goods && !c.returned && (!b || byId(c.id)
 const fragile = s => s.fragile ? `<p class="warn">${icon('box')}<span>${L('قابل للكسر، احمله بعناية.', 'Fragile, handle with care.')}</span></p>` : '';
 const parts = a => split(sum(a.filter(c => !c.goods)), sum(a.filter(c => c.goods)));
 
-const head = (h, sub, more = '') => `<section class="staff"><div class="top"><img src="assets/logo-white.svg" alt="${L('أويا السبق', 'Oya Al Sabaq')}"><button data-act="lang">${L('EN', 'AR')}</button></div><h1>${h}</h1><p>${sub}</p>${more}</section>`;
+const head = (h, sub, more = '') => `<section class="staff"><div class="top"><img src="assets/logo-white.svg" alt="${L('أويا السبق', 'Oya Al Sabaq')}">${themeButton()}<button data-act="lang">${L('EN', 'AR')}</button></div><h1>${h}</h1><p>${sub}</p>${more}</section>`;
 const cities = (id, label, all = '') => `<label class="who">${label}<select id="${id}" data-state="${id}">${all && `<option value="">${all}</option>`}${Object.keys(CITIES).map(k => `<option value="${k}" ${S[id] === k ? 'selected' : ''}>${city(k)}</option>`).join('')}</select></label>`;
 const none = t => `<li class="row dim">${t}</li>`;
 const stopRow = (s, k) => `<li><button class="row" data-stop="${esc(s.id)}">${icon(k === 'collect' ? 'box' : 'home')}<span><b>${esc(T(k === 'collect' ? s.by : s.to_name))}</b><span class="dim">${esc(T((k === 'collect' ? s.paddr : s.addr)))}</span></span><span class="end"><span class="st">${s.issue ? L('إعادة محاولة', 'Try again') : T(STEPS[k].n)}</span>${take(s, k) ? `<br>${lyd(take(s, k))}` : ''}</span></button></li>`;

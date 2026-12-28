@@ -18,6 +18,8 @@ Open `index.html` in a browser. There is nothing to install or build.
 
 The delivery rules follow Darb Assabil's public website (sabil.ly): 24 hours in one city, two to three days to others and up to four to far ones; three attempts, then the parcel goes back; returns collected within a week; partial delivery; a delivery pin; banned items; problem reports. Oya Al Sabaq still has to confirm them. Left out: the wallet (cash only for now), international shipping, storage for shops and the API.
 
+Light and dark mode follow the device until someone uses the button beside the language.
+
 ## Four users
 
 The switch at the top (beside the phone on a computer) shows the app as each user. All four share the same shipments, so a step taken by one shows for the others. Add `#customer`, `#courier`, `#office` or `#manager` to the address to open one directly.
